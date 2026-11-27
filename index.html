@@ -124,8 +124,18 @@
         <i data-lucide="crosshair" class="w-4 h-4 text-eft-gold"></i>
       </div>
       <div class="min-w-0">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
           <h1 class="text-sm sm:text-base font-bold tracking-wide text-gray-100 truncate">TARKOV TASK TRACKER</h1>
+          <div class="inline-flex rounded-lg bg-eft-bg border border-eft-border p-0.5 text-xs ml-1" role="tablist" aria-label="メイン画面切替">
+            <button id="mainTabTasksBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold transition-colors bg-eft-gold text-gray-950">
+              <i data-lucide="list-checks" class="w-3.5 h-3.5"></i>
+              <span>タスク・マップ</span>
+            </button>
+            <button id="mainTabItemsBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold transition-colors text-gray-400 hover:text-gray-200">
+              <i data-lucide="package" class="w-3.5 h-3.5"></i>
+              <span>アイテム管理</span>
+            </button>
+          </div>
           <span id="apiStatusBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap">
             <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
             API取得中...
@@ -181,7 +191,7 @@
   </div>
 
   <!-- Mobile View Switcher Tabs -->
-  <div class="lg:hidden shrink-0 grid grid-cols-2 bg-eft-panel border-b border-eft-border text-xs font-semibold">
+  <div id="mobileTasksTabBar" class="lg:hidden shrink-0 grid grid-cols-2 bg-eft-panel border-b border-eft-border text-xs font-semibold">
     <button id="mobileTabList" type="button" class="py-2.5 text-center border-b-2 border-eft-gold text-eft-gold bg-eft-card/40">
       タスク一覧
     </button>
@@ -190,23 +200,38 @@
     </button>
   </div>
 
-  <!-- Main 2-Pane Workspace -->
-  <main class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
+  <!-- Main 2-Pane Workspace (Tasks & Map) -->
+  <main id="tasksWorkspace" class="flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden">
 
     <!-- LEFT PANE: Task List & Filters -->
     <section id="leftPane" class="w-full lg:w-[40%] xl:w-[38%] h-full flex flex-col border-r border-eft-border bg-eft-panel min-h-0">
 
-      <!-- Progress Overview -->
-      <div class="shrink-0 px-4 pt-3 pb-2.5 border-b border-eft-border/80 bg-eft-bg/40">
-        <div class="flex items-center justify-between text-xs mb-1.5">
-          <div class="flex items-center gap-3">
-            <span class="text-gray-400">全体進捗: <strong id="progressCount" class="text-gray-100">0 / 0</strong></span>
-            <span class="text-blue-400">進行中: <strong id="activeCount">0</strong></span>
+      <!-- Progress Overview (Overall + Kappa) -->
+      <div class="shrink-0 px-4 py-2.5 border-b border-eft-border/80 bg-eft-bg/40 space-y-2">
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <div class="flex items-center gap-3">
+              <span class="text-gray-400">全体進捗: <strong id="progressCount" class="text-gray-100">0 / 0</strong></span>
+              <span class="text-blue-400">進行中: <strong id="activeCount">0</strong></span>
+            </div>
+            <span id="progressPercent" class="font-semibold text-emerald-400">0%</span>
           </div>
-          <span id="progressPercent" class="font-semibold text-eft-gold">0%</span>
+          <div class="w-full h-1.5 rounded-full bg-eft-card overflow-hidden">
+            <div id="progressBar" class="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-300" style="width: 0%"></div>
+          </div>
         </div>
-        <div class="w-full h-1.5 rounded-full bg-eft-card overflow-hidden">
-          <div id="progressBar" class="h-full bg-gradient-to-r from-eft-gold to-emerald-500 transition-all duration-300" style="width: 0%"></div>
+
+        <div>
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="text-amber-300/90 inline-flex items-center gap-1 font-medium">
+              <i data-lucide="award" class="w-3.5 h-3.5 text-amber-400"></i>
+              Kappa進捗: <strong id="kappaProgressCount" class="text-amber-200">0 / 0</strong>
+            </span>
+            <span id="kappaProgressPercent" class="font-semibold text-amber-400">0%</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-eft-card overflow-hidden">
+            <div id="kappaProgressBar" class="h-full bg-gradient-to-r from-amber-600 to-eft-gold transition-all duration-300" style="width: 0%"></div>
+          </div>
         </div>
       </div>
 
@@ -286,7 +311,9 @@
         <div class="shrink-0 px-3.5 py-2 bg-eft-panel border-b border-eft-border flex items-center justify-between gap-2 flex-wrap z-10">
           <div class="flex items-center gap-2 min-w-0">
             <i data-lucide="map" class="w-4 h-4 text-eft-gold shrink-0"></i>
-            <span id="mapHeaderTitle" class="text-xs sm:text-sm font-bold text-gray-100 truncate">マップビュー</span>
+            <select id="mapSwitcherSelect" aria-label="表示マップを切り替え" class="px-2 py-1 rounded-md bg-eft-bg border border-eft-border hover:border-eft-gold/60 text-xs sm:text-sm font-bold text-gray-100 focus:outline-none focus:border-eft-gold cursor-pointer max-w-[180px] sm:max-w-[220px]">
+              <option value="ground-zero">Ground Zero</option>
+            </select>
             <span id="mapCoordCountBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-eft-bg border border-eft-border text-gray-300 whitespace-nowrap">座標なし</span>
           </div>
 
@@ -326,6 +353,73 @@
       <div id="taskDetailContainer" class="shrink-0 max-h-[42%] overflow-y-auto bg-eft-panel p-4 border-t border-eft-border"></div>
     </section>
   </main>
+
+  <!-- Items Management Workspace (Collector / Task Items / Hideout) -->
+  <section id="itemsWorkspace" class="hidden flex-1 min-h-0 flex-col bg-eft-bg overflow-hidden">
+    <!-- Items Sub-navigation & Summary Header -->
+    <div class="shrink-0 bg-eft-panel border-b border-eft-border px-4 sm:px-6 py-3 space-y-3">
+      <div class="flex items-center justify-between gap-3 flex-wrap">
+        <!-- Sub Tabs -->
+        <div class="inline-flex rounded-lg bg-eft-bg border border-eft-border p-1 gap-1 text-xs" id="itemsSubTabGroup">
+          <button type="button" data-item-tab="collector" class="item-subtab inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold bg-eft-gold text-gray-950 transition-colors">
+            <i data-lucide="award" class="w-3.5 h-3.5"></i>
+            <span>コレクター (Kappa)</span>
+            <span id="collectorTabCount" class="text-[10px] px-1.5 py-0.2 rounded-full bg-black/20">0/0</span>
+          </button>
+          <button type="button" data-item-tab="task" class="item-subtab inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold text-gray-400 hover:text-gray-200 transition-colors">
+            <i data-lucide="clipboard-list" class="w-3.5 h-3.5"></i>
+            <span>タスク品</span>
+            <span id="taskItemTabCount" class="text-[10px] px-1.5 py-0.2 rounded-full bg-eft-card text-gray-300">0</span>
+          </button>
+          <button type="button" data-item-tab="hideout" class="item-subtab inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold text-gray-400 hover:text-gray-200 transition-colors">
+            <i data-lucide="home" class="w-3.5 h-3.5"></i>
+            <span>ハイドアウト</span>
+            <span id="hideoutTabCount" class="text-[10px] px-1.5 py-0.2 rounded-full bg-eft-card text-gray-300">0</span>
+          </button>
+        </div>
+
+        <!-- Category Progress Mini-Bar -->
+        <div class="flex items-center gap-3 min-w-[200px] flex-1 max-w-xs">
+          <div class="flex-1">
+            <div class="flex items-center justify-between text-[11px] mb-1">
+              <span id="itemsProgressLabel" class="text-gray-400">収集進捗</span>
+              <span id="itemsProgressText" class="font-bold text-eft-gold">0 / 0 (0%)</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-eft-card overflow-hidden">
+              <div id="itemsProgressBar" class="h-full bg-gradient-to-r from-amber-600 to-eft-gold transition-all duration-300" style="width: 0%"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Search & Filters for Items -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="relative flex-1 min-w-[200px] max-w-md">
+          <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input id="itemSearchInput" type="text" placeholder="アイテム名・タスク名・設備名で検索..." class="w-full pl-9 pr-3 py-1.5 rounded-lg bg-eft-bg border border-eft-border text-xs sm:text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-eft-gold" />
+        </div>
+
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-eft-bg border border-eft-border text-xs text-gray-300 cursor-pointer select-none hover:border-gray-600">
+          <input id="itemOnlyIncompleteToggle" type="checkbox" class="accent-[#c8a258]" />
+          <span>不足のみ表示</span>
+        </label>
+
+        <label id="itemFirFilterWrap" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-eft-bg border border-eft-border text-xs text-gray-300 cursor-pointer select-none hover:border-gray-600">
+          <input id="itemFirOnlyToggle" type="checkbox" class="accent-[#c8a258]" />
+          <span>FIR (レイド品) のみ</span>
+        </label>
+
+        <select id="hideoutStationFilter" class="hidden px-2.5 py-1.5 rounded-lg bg-eft-bg border border-eft-border text-xs text-gray-200 focus:outline-none focus:border-eft-gold">
+          <option value="all">全設備</option>
+        </select>
+
+        <span id="itemsSubNotice" class="text-[11px] text-gray-400 ml-auto"></span>
+      </div>
+    </div>
+
+    <!-- Scrollable Items Content Grid -->
+    <div id="itemsGridContainer" class="flex-1 overflow-y-auto p-4 sm:p-6"></div>
+  </section>
 
   <footer class="shrink-0 bg-eft-panel border-t border-eft-border px-4 py-1 text-[10px] text-gray-500 flex items-center justify-between gap-2 flex-wrap">
     <span>非公式ファンツール（Escape from Tarkov は Battlestate Games の商標です）</span>
@@ -523,11 +617,56 @@
       sortBy: 'level',
       autoOpenWiki: 'off',
       selectedTaskId: null,
+      manualMapKey: null,
       mobileTab: 'list',
       statuses: {},
       objectives: {},
+      mainTab: 'tasks',         // 'tasks' | 'items'
+      itemsSubTab: 'collector', // 'collector' | 'task' | 'hideout'
+      itemSearch: '',
+      itemOnlyIncomplete: false,
+      itemFirOnly: false,
+      hideoutStationFilter: 'all',
+      collectorOwned: {},       // { [itemKey]: boolean }
+      taskItemOwned: {},        // { [itemKey]: number }
+      hideoutItemOwned: {},     // { [itemKey]: number }
+      hideoutData: [],          // parsed hideout station requirements (or prototype sample)
       resetArmed: false,
     };
+
+    // Prototype sample items for immediate visual preview when offline or before hideout API load
+    const SAMPLE_COLLECTOR_ITEMS = [
+      { id: 'col-1', name: 'Old firesteel', fir: true },
+      { id: 'col-2', name: 'Antique axe', fir: true },
+      { id: 'col-3', name: 'Battered antique book', fir: true },
+      { id: 'col-4', name: 'FireKlean gun lube', fir: true },
+      { id: 'col-5', name: 'Golden rooster figurine', fir: true },
+      { id: 'col-6', name: 'Silver Badge', fir: true },
+      { id: 'col-7', name: 'Deadlyslob\'s beard oil', fir: true },
+      { id: 'col-8', name: 'Golden 1GPhone smartphone', fir: true },
+      { id: 'col-9', name: 'Jar of DevilDog mayo', fir: true },
+      { id: 'col-10', name: 'Can of sprats', fir: true },
+      { id: 'col-11', name: 'Fake mustache', fir: true },
+      { id: 'col-12', name: 'Kotton beanie', fir: true }
+    ];
+
+    const SAMPLE_TASK_ITEMS = [
+      { id: 'ti-salewa', name: 'Salewa first aid kit', count: 3, fir: true, tasks: ['Shortage'] },
+      { id: 'ti-morphine', name: 'Morphine injector', count: 4, fir: true, tasks: ['Painkiller'] },
+      { id: 'ti-gas', name: 'Gas analyzer', count: 3, fir: true, tasks: ['Sanitary Standards - Part 1', 'Sanitary Standards - Part 2'] },
+      { id: 'ti-flash', name: 'Secure Flash drive', count: 5, fir: true, tasks: ["What's on the Flash Drive?", 'Shady Business'] },
+      { id: 'ti-spark', name: 'Spark plug', count: 4, fir: true, tasks: ['Car Repair'] },
+      { id: 'ti-carbat', name: 'Car battery', count: 4, fir: true, tasks: ['Car Repair'] }
+    ];
+
+    const SAMPLE_HIDEOUT_ITEMS = [
+      { id: 'ho-bulb', name: 'Light bulb', count: 14, fir: true, stations: ['Illumination Lv.2', 'Illumination Lv.3'] },
+      { id: 'ho-bolts', name: 'Screw nuts / Bolts', count: 18, fir: true, stations: ['Workbench Lv.1', 'Workbench Lv.2', 'Lavatory Lv.2'] },
+      { id: 'ho-corrugated', name: 'Corrugated hose', count: 12, fir: true, stations: ['Lavatory Lv.2', 'Water Collector Lv.1', 'Nutrition Unit Lv.2'] },
+      { id: 'ho-meds', name: 'Pile of meds', count: 5, fir: true, stations: ['Medstation Lv.1', 'Medstation Lv.2'] },
+      { id: 'ho-cpu', name: 'PC CPU', count: 4, fir: true, stations: ['Bitcoin Farm Lv.1', 'Intelligence Center Lv.2'] },
+      { id: 'ho-ledx', name: 'LEDX Skin Transilluminator', count: 1, fir: true, stations: ['Medstation Lv.3'] }
+    ];
 
     // Leaflet runtime references
     let leafletMap = null;
@@ -550,6 +689,9 @@
           if (parsed.lang === 'ja' || parsed.lang === 'en') state.lang = parsed.lang;
           if (parsed.autoOpenWiki === 'en' || parsed.autoOpenWiki === 'jp' || parsed.autoOpenWiki === 'off') state.autoOpenWiki = parsed.autoOpenWiki; else if (parsed.autoOpenWiki === true) state.autoOpenWiki = 'en';
           if (typeof parsed.playerLevel === 'number' && parsed.playerLevel >= 1 && parsed.playerLevel <= 79) state.playerLevel = Math.floor(parsed.playerLevel);
+          if (parsed.collectorOwned && typeof parsed.collectorOwned === 'object') state.collectorOwned = parsed.collectorOwned;
+          if (parsed.taskItemOwned && typeof parsed.taskItemOwned === 'object') state.taskItemOwned = parsed.taskItemOwned;
+          if (parsed.hideoutItemOwned && typeof parsed.hideoutItemOwned === 'object') state.hideoutItemOwned = parsed.hideoutItemOwned;
         }
       } catch (e) {}
     }
@@ -563,6 +705,9 @@
           lang: state.lang,
           autoOpenWiki: state.autoOpenWiki,
           playerLevel: state.playerLevel,
+          collectorOwned: state.collectorOwned,
+          taskItemOwned: state.taskItemOwned,
+          hideoutItemOwned: state.hideoutItemOwned,
         }));
       } catch (e) {}
     }
@@ -916,19 +1061,36 @@
     }
 
     function renderInteractiveMap(task) {
-      const headerTitle = document.getElementById('mapHeaderTitle');
+      const mapSwitcher = document.getElementById('mapSwitcherSelect');
       const coordBadge = document.getElementById('mapCoordCountBadge');
       const wikiMapBtn = document.getElementById('mapWikiLinkBtn');
       const emptyOverlay = document.getElementById('mapEmptyOverlay');
       const emptyText = document.getElementById('mapEmptyText');
 
-      const maps = task ? getTaskMaps(task) : [];
-      const primaryMap = maps[0] || { normalizedName: 'ground-zero', name: 'Ground Zero' };
-      const mapKey = primaryMap.normalizedName || 'ground-zero';
-      const cfg = state.mapsConfig[mapKey] || null;
+      const taskMaps = task ? getTaskMaps(task) : [];
+      const isManualMap = Boolean(state.manualMapKey);
+      const mapKey = isManualMap
+        ? state.manualMapKey
+        : (taskMaps[0]?.normalizedName || 'ground-zero');
 
-      headerTitle.textContent = maps.length > 0 ? `${primaryMap.name} マップ` : 'マップビュー（マップ指定なし）';
-      wikiMapBtn.href = getMapWikiUrl(maps.length > 0 ? primaryMap.name : null);
+      const mapDisplayName =
+        (mapSwitcher && Array.from(mapSwitcher.options).find(o => o.value === mapKey)?.textContent) ||
+        DEFAULT_MAP_LABELS[mapKey] ||
+        taskMaps[0]?.name ||
+        mapKey;
+
+      if (mapSwitcher && mapSwitcher.value !== mapKey) {
+        if (!Array.from(mapSwitcher.options).some(o => o.value === mapKey)) {
+          const opt = document.createElement('option');
+          opt.value = mapKey;
+          opt.textContent = mapDisplayName;
+          mapSwitcher.appendChild(opt);
+        }
+        mapSwitcher.value = mapKey;
+      }
+
+      const cfg = state.mapsConfig[mapKey] || null;
+      wikiMapBtn.href = getMapWikiUrl(DEFAULT_MAP_LABELS[mapKey] || mapDisplayName);
 
       const map = ensureLeafletMap(mapKey, cfg);
       if (!map || !overlayLayerGroup) return;
@@ -936,88 +1098,124 @@
       overlayLayerGroup.clearLayers();
       lastFocusBounds = null;
 
-      const selectedGeom = extractTaskGeometry(task);
+      const selectedBelongsToMap = Boolean(task) && (!isManualMap || taskMaps.some(m => m.normalizedName === mapKey));
+      const selectedGeom = selectedBelongsToMap ? extractTaskGeometry(task) : { polygons: [], points: [] };
       const focusPoints = [];
+      let activeDrawnTasks = 0;
+      let activeDrawnPolys = 0;
+      let activeDrawnPoints = 0;
 
-      // 1. Optional: draw other "active" tasks on the same map in blue
-      if (state.showActiveOnMap && task) {
-        const otherActive = state.tasks.filter(t =>
-          t.id !== task.id &&
-          getTaskStatus(t.id) === 'active' &&
-          getTaskMaps(t).some(m => m.normalizedName === mapKey)
-        );
-        for (const ot of otherActive) {
+      // 1. Draw active tasks on this map (always shown in manual map mode, or when showActiveOnMap is ON)
+      const shouldDrawActive = isManualMap || state.showActiveOnMap;
+      if (shouldDrawActive) {
+        const activeOnMap = state.tasks.filter(t => {
+          if (selectedBelongsToMap && task && t.id === task.id) return false;
+          if (getTaskStatus(t.id) !== 'active') return false;
+          return getTaskMaps(t).some(m => m.normalizedName === mapKey);
+        });
+        for (const ot of activeOnMap) {
           const og = extractTaskGeometry(ot);
+          let hasAnyOnThisMap = false;
           for (const poly of og.polygons) {
             if (poly.mapKey && poly.mapKey !== mapKey) continue;
+            hasAnyOnThisMap = true;
+            activeDrawnPolys++;
             const latlngs = poly.outline.map(p => worldToLatLng(p, cfg));
+            if (isManualMap) latlngs.forEach(ll => focusPoints.push(ll));
             L.polygon(latlngs, {
               color: '#3b82f6',
-              weight: 1.5,
-              dashArray: '4 4',
+              weight: isManualMap ? 2 : 1.5,
+              dashArray: isManualMap ? null : '4 4',
               fillColor: '#3b82f6',
-              fillOpacity: 0.14
-            }).bindPopup(`<strong>[進行中] ${escapeHtml(ot.name)}</strong><br/>${escapeHtml(poly.description)}`).addTo(overlayLayerGroup);
+              fillOpacity: isManualMap ? 0.24 : 0.14
+            }).bindPopup(`
+              <div style="min-width:185px">
+                <div style="color:#60a5fa;font-weight:700;margin-bottom:2px">[進行中] ${escapeHtml(ot.name)}</div>
+                <div>${escapeHtml(poly.description)}</div>
+                <div style="margin-top:6px;display:flex;gap:10px"><a href="${escapeHtml(getWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#f59e0b;text-decoration:underline;font-weight:600">海外Wiki ↗</a><a href="${escapeHtml(getJpWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:underline;font-weight:600">日本Wiki ↗</a></div>
+              </div>
+            `).addTo(overlayLayerGroup);
           }
           for (const pt of og.points) {
             if (pt.mapKey && pt.mapKey !== mapKey) continue;
+            hasAnyOnThisMap = true;
+            activeDrawnPoints++;
             const ll = worldToLatLng(pt.position, cfg);
-            const icon = L.divIcon({ className: '', html: `<div class="eft-pin-active">•</div>`, iconSize: [18, 18], iconAnchor: [9, 9] });
+            if (isManualMap) focusPoints.push(ll);
+            const icon = L.divIcon({
+              className: '',
+              html: `<div class="eft-pin-active">${isManualMap ? pt.objNum : '•'}</div>`,
+              iconSize: [20, 20],
+              iconAnchor: [10, 10]
+            });
             L.marker(ll, { icon })
-              .bindPopup(`<strong>[進行中] ${escapeHtml(ot.name)}</strong><br/>${escapeHtml(pt.description)}`)
+              .bindPopup(`
+                <div style="min-width:190px">
+                  <div style="color:#60a5fa;font-weight:700;margin-bottom:2px">[進行中] ${escapeHtml(ot.name)}</div>
+                  <div>${escapeHtml(pt.description)}</div>
+                  <div style="margin-top:6px;display:flex;gap:10px"><a href="${escapeHtml(getWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#f59e0b;text-decoration:underline;font-weight:600">海外Wiki ↗</a><a href="${escapeHtml(getJpWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:underline;font-weight:600">日本Wiki ↗</a></div>
+                </div>
+              `)
               .addTo(overlayLayerGroup);
           }
+          if (hasAnyOnThisMap) activeDrawnTasks++;
         }
       }
 
-      // 2. Draw selected task polygons (amber)
-      for (const poly of selectedGeom.polygons) {
-        if (poly.mapKey && maps.length > 0 && poly.mapKey !== mapKey) continue;
-        const latlngs = poly.outline.map(p => worldToLatLng(p, cfg));
-        latlngs.forEach(ll => focusPoints.push(ll));
-        L.polygon(latlngs, {
-          color: '#f59e0b',
-          weight: 2,
-          fillColor: '#f59e0b',
-          fillOpacity: 0.28
-        }).bindPopup(`
-          <div style="min-width:180px">
-            <div style="color:#c8a258;font-weight:700;margin-bottom:2px">目標 #${poly.objNum} エリア</div>
-            <div>${escapeHtml(poly.description)}</div>
-            ${typeof poly.height === 'number' ? `<div style="color:#9ca3af;margin-top:4px;font-size:11px">高さ (Y): ${poly.height.toFixed(1)}m</div>` : ''}
-          </div>
-        `).addTo(overlayLayerGroup);
-      }
-
-      // 3. Draw selected task markers (numbered pins & spawn markers)
-      for (const pt of selectedGeom.points) {
-        if (pt.mapKey && maps.length > 0 && pt.mapKey !== mapKey) continue;
-        const ll = worldToLatLng(pt.position, cfg);
-        focusPoints.push(ll);
-        const isSpawn = pt.kind === 'spawn';
-        const icon = L.divIcon({
-          className: '',
-          html: isSpawn
-            ? `<div class="eft-pin-spawn">${pt.objNum}</div>`
-            : `<div class="eft-pin">${pt.objNum}</div>`,
-          iconSize: isSpawn ? [20, 20] : [26, 26],
-          iconAnchor: isSpawn ? [10, 10] : [13, 13]
-        });
-
-        L.marker(ll, { icon })
-          .bindPopup(`
-            <div style="min-width:190px">
-              <div style="color:#c8a258;font-weight:700;margin-bottom:2px">
-                目標 #${pt.objNum} ${isSpawn ? '（アイテム湧き候補）' : '（目標地点）'}
-              </div>
-              <div>${escapeHtml(pt.description)}</div>
-              <div style="color:#9ca3af;margin-top:4px;font-size:11px">
-                座標: X:${pt.position.x.toFixed(1)}, Y:${(pt.position.y ?? 0).toFixed(1)}, Z:${pt.position.z.toFixed(1)}
-              </div>
-              <div style="margin-top:6px;display:flex;gap:10px"><a href="${escapeHtml(getWikiUrl(task))}" target="_blank" rel="noopener noreferrer" style="color:#f59e0b;text-decoration:underline;font-weight:600">海外Wiki ↗</a><a href="${escapeHtml(getJpWikiUrl(task))}" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:underline;font-weight:600">日本Wiki ↗</a></div>
+      // 2. Draw selected task polygons (amber) if it belongs to this map
+      let selPolys = 0;
+      let selPoints = 0;
+      if (selectedBelongsToMap) {
+        for (const poly of selectedGeom.polygons) {
+          if (poly.mapKey && taskMaps.length > 0 && poly.mapKey !== mapKey) continue;
+          selPolys++;
+          const latlngs = poly.outline.map(p => worldToLatLng(p, cfg));
+          latlngs.forEach(ll => focusPoints.push(ll));
+          L.polygon(latlngs, {
+            color: '#f59e0b',
+            weight: 2,
+            fillColor: '#f59e0b',
+            fillOpacity: 0.28
+          }).bindPopup(`
+            <div style="min-width:180px">
+              <div style="color:#c8a258;font-weight:700;margin-bottom:2px">目標 #${poly.objNum} エリア</div>
+              <div>${escapeHtml(poly.description)}</div>
+              ${typeof poly.height === 'number' ? `<div style="color:#9ca3af;margin-top:4px;font-size:11px">高さ (Y): ${poly.height.toFixed(1)}m</div>` : ''}
             </div>
-          `)
-          .addTo(overlayLayerGroup);
+          `).addTo(overlayLayerGroup);
+        }
+
+        // 3. Draw selected task markers (numbered pins & spawn markers)
+        for (const pt of selectedGeom.points) {
+          if (pt.mapKey && taskMaps.length > 0 && pt.mapKey !== mapKey) continue;
+          selPoints++;
+          const ll = worldToLatLng(pt.position, cfg);
+          focusPoints.push(ll);
+          const isSpawn = pt.kind === 'spawn';
+          const icon = L.divIcon({
+            className: '',
+            html: isSpawn
+              ? `<div class="eft-pin-spawn">${pt.objNum}</div>`
+              : `<div class="eft-pin">${pt.objNum}</div>`,
+            iconSize: isSpawn ? [20, 20] : [26, 26],
+            iconAnchor: isSpawn ? [10, 10] : [13, 13]
+          });
+
+          L.marker(ll, { icon })
+            .bindPopup(`
+              <div style="min-width:190px">
+                <div style="color:#c8a258;font-weight:700;margin-bottom:2px">
+                  目標 #${pt.objNum} ${isSpawn ? '（アイテム湧き候補）' : '（目標地点）'}
+                </div>
+                <div>${escapeHtml(pt.description)}</div>
+                <div style="color:#9ca3af;margin-top:4px;font-size:11px">
+                  座標: X:${pt.position.x.toFixed(1)}, Y:${(pt.position.y ?? 0).toFixed(1)}, Z:${pt.position.z.toFixed(1)}
+                </div>
+                <div style="margin-top:6px;display:flex;gap:10px"><a href="${escapeHtml(getWikiUrl(task))}" target="_blank" rel="noopener noreferrer" style="color:#f59e0b;text-decoration:underline;font-weight:600">海外Wiki ↗</a><a href="${escapeHtml(getJpWikiUrl(task))}" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:underline;font-weight:600">日本Wiki ↗</a></div>
+              </div>
+            `)
+            .addTo(overlayLayerGroup);
+        }
       }
 
       const fitToCurrentView = (animate) => {
@@ -1030,8 +1228,20 @@
         }
       };
 
-      if (focusPoints.length > 0) {
-        coordBadge.textContent = `描画中: 領域${selectedGeom.polygons.length} / 地点${selectedGeom.points.length}`;
+      if (isManualMap && !selectedBelongsToMap) {
+        if (focusPoints.length > 0) {
+          coordBadge.textContent = `進行中 ${activeDrawnTasks}件 (領域${activeDrawnPolys}/地点${activeDrawnPoints})`;
+          coordBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-500/40 text-blue-300 whitespace-nowrap font-medium';
+          emptyOverlay.classList.add('hidden');
+          lastFocusBounds = L.latLngBounds(focusPoints);
+        } else {
+          coordBadge.textContent = '進行中タスクなし';
+          coordBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-eft-bg border border-eft-border text-gray-400 whitespace-nowrap';
+          emptyText.textContent = `${mapDisplayName} で「進行中」かつ座標のあるタスクは現在ありません。タスクを進行中にするとここに位置が表示されます。`;
+          emptyOverlay.classList.remove('hidden');
+        }
+      } else if (focusPoints.length > 0) {
+        coordBadge.textContent = `描画中: 領域${selPolys} / 地点${selPoints}`;
         coordBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-300 whitespace-nowrap font-medium';
         emptyOverlay.classList.add('hidden');
         lastFocusBounds = L.latLngBounds(focusPoints);
@@ -1357,11 +1567,24 @@
                     positions: Array.isArray(loc.positions) ? loc.positions : []
                   }))
                 : [];
+              const reqItems = [];
+              if (Array.isArray(o.items)) {
+                for (const it of o.items) {
+                  if (typeof it === 'string') reqItems.push({ id: it, name: it });
+                  else if (it && it.id) reqItems.push({ id: it.id, name: it.name || it.id });
+                }
+              } else if (o.item) {
+                if (typeof o.item === 'string') reqItems.push({ id: o.item, name: o.item });
+                else if (o.item.id) reqItems.push({ id: o.item.id, name: o.item.name || o.item.id });
+              }
               return {
                 id: o.id || `${raw.id}-obj-${idx}`,
                 type: o.type || '',
                 description: resolveText(o.description, tDict, tDictEn, '') || '目標詳細なし',
                 optional: Boolean(o.optional),
+                count: typeof o.count === 'number' ? o.count : 1,
+                foundInRaid: Boolean(o.foundInRaid),
+                reqItems,
                 maps: objMaps,
                 zones,
                 possibleLocations
@@ -1547,6 +1770,44 @@
         uniqueMaps.map(m => `<option value="${escapeHtml(m.key)}">${escapeHtml(m.label)}</option>`).join('');
       mapSelect.value = (prevMap === '__any__' || validMapKeys.has(prevMap)) ? prevMap : 'all';
       state.mapFilter = mapSelect.value;
+
+      populateMapSwitcher();
+    }
+
+    const DEFAULT_MAP_LABELS = {
+      'ground-zero': 'Ground Zero',
+      'customs': 'Customs',
+      'woods': 'Woods',
+      'factory': 'Factory',
+      'interchange': 'Interchange',
+      'shoreline': 'Shoreline',
+      'reserve': 'Reserve',
+      'lighthouse': 'Lighthouse',
+      'streets-of-tarkov': 'Streets of Tarkov',
+      'the-lab': 'The Lab',
+      'terminal': 'Terminal'
+    };
+
+    function populateMapSwitcher() {
+      const sel = document.getElementById('mapSwitcherSelect');
+      if (!sel) return;
+      const byKey = new Map();
+      // Seed with official SVG-supported maps so user can always switch to any map
+      for (const [k, label] of Object.entries(DEFAULT_MAP_LABELS)) {
+        byKey.set(k, label);
+      }
+      // Prefer localized/API names from loaded tasks
+      for (const t of state.tasks) {
+        for (const m of getTaskMaps(t)) {
+          if (m.normalizedName && (SVG_MAP_FILES[m.normalizedName] || state.mapsConfig[m.normalizedName])) {
+            byKey.set(m.normalizedName, m.name);
+          }
+        }
+      }
+      const prev = sel.value;
+      const items = Array.from(byKey.entries()).sort((a, b) => a[1].localeCompare(b[1], 'ja'));
+      sel.innerHTML = items.map(([k, label]) => `<option value="${escapeHtml(k)}">${escapeHtml(label)}</option>`).join('');
+      if (byKey.has(prev)) sel.value = prev;
     }
 
     function getFilteredTasks() {
@@ -1605,17 +1866,25 @@
 
     function renderProgress() {
       const total = state.tasks.length;
-      let done = 0, active = 0;
+      let done = 0, active = 0, kappaTotal = 0, kappaDone = 0;
       for (const t of state.tasks) {
         const s = getTaskStatus(t.id);
         if (s === 'done') done++;
         else if (s === 'active') active++;
+        if (t.kappaRequired) {
+          kappaTotal++;
+          if (s === 'done') kappaDone++;
+        }
       }
       const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      const kappaPct = kappaTotal > 0 ? Math.round((kappaDone / kappaTotal) * 100) : 0;
       document.getElementById('progressCount').textContent = `${done} / ${total}`;
       document.getElementById('activeCount').textContent = `${active}`;
       document.getElementById('progressPercent').textContent = `${pct}%`;
       document.getElementById('progressBar').style.width = `${pct}%`;
+      document.getElementById('kappaProgressCount').textContent = `${kappaDone} / ${kappaTotal}`;
+      document.getElementById('kappaProgressPercent').textContent = `${kappaPct}%`;
+      document.getElementById('kappaProgressBar').style.width = `${kappaPct}%`;
       let unlockedCnt = 0, lockedCnt = 0;
       for (const t of state.tasks) {
         const li = getTaskLockInfo(t);
@@ -1696,9 +1965,11 @@
 
         return `
           <div data-task-id="${escapeHtml(task.id)}" class="task-row flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer transition-all ${cardBorder}">
-            <button type="button" data-cycle-status="${escapeHtml(task.id)}" class="w-6 h-6 rounded-md border flex items-center justify-center shrink-0 transition-colors ${statusBtnClass}">
-              <i data-lucide="${statusIcon}" class="w-3.5 h-3.5"></i>
-            </button>
+            ${(state.statusFilter === 'active' || state.statusFilter === 'done') ? `<button type="button" data-revert-status="${escapeHtml(task.id)}" title="${state.statusFilter === 'done' ? '進行中に戻す' : 'アンロック（未着手）に戻す'}" class="w-6 h-6 rounded-md border border-eft-border bg-eft-bg hover:bg-eft-hover hover:border-amber-500/60 text-gray-400 hover:text-amber-300 flex items-center justify-center shrink-0 transition-colors"><i data-lucide="undo-2" class="w-3.5 h-3.5"></i></button>` : ''}
+            ${status === 'done'
+              ? `<span title="完了済み（戻す場合は左の戻るボタンを使用）" class="w-6 h-6 rounded-md border border-emerald-500 bg-emerald-500/25 text-emerald-400 flex items-center justify-center shrink-0"><i data-lucide="check" class="w-3.5 h-3.5"></i></span>`
+              : `<button type="button" data-cycle-status="${escapeHtml(task.id)}" title="${status === 'active' ? '完了にする' : '進行中にする'}" class="w-6 h-6 rounded-md border flex items-center justify-center shrink-0 transition-colors ${statusBtnClass}"><i data-lucide="${statusIcon}" class="w-3.5 h-3.5"></i></button>`
+            }
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-1.5">
                 <span class="text-sm font-semibold truncate ${titleClass}">${escapeHtml(task.name)}</span>
@@ -1842,6 +2113,7 @@
 
     function selectTask(taskId, triggerAutoOpen) {
       state.selectedTaskId = taskId;
+      state.manualMapKey = null;
       renderTaskList();
       renderTaskDetail();
       if (window.innerWidth < 1024) setMobileTab('detail');
@@ -1902,10 +2174,298 @@
       }
     }
 
+    function getCollectorItems() {
+      const collectorTask = state.tasks.find(t =>
+        (t.enName || t.name || '').toLowerCase() === 'collector'
+      );
+      if (collectorTask && Array.isArray(collectorTask.objectives) && collectorTask.objectives.length > 5) {
+        const seen = new Set();
+        const items = [];
+        for (const obj of collectorTask.objectives) {
+          if (obj.type && !String(obj.type).toLowerCase().includes('give') && !String(obj.type).toLowerCase().includes('find')) continue;
+          const rawItemId = obj.reqItems?.[0]?.id || obj.id;
+          // Extract clean item name from description (e.g. "Hand over the found in raid item: Old firesteel" or Japanese)
+          let label = (obj.description || '')
+            .replace(/^Hand over (the )?(found in raid )?item:?\s*/i, '')
+            .replace(/^Find (in raid )?/i, '')
+            .replace(/をレイド中に見つける$/,'')
+            .replace(/を引き渡す$/,'')
+            .replace(/を渡す$/,'')
+            .trim();
+          if (!label) label = obj.description || rawItemId;
+          const key = rawItemId || label;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const hasTarkovId = /^[0-9a-f]{24}$/i.test(rawItemId);
+          items.push({
+            id: key,
+            name: label,
+            fir: true,
+            iconUrl: hasTarkovId ? `https://assets.tarkov.dev/${rawItemId}-icon.webp` : ''
+          });
+        }
+        if (items.length > 0) return { items, isSample: false };
+      }
+      return { items: SAMPLE_COLLECTOR_ITEMS, isSample: true };
+    }
+
+    function getTaskRequiredItems() {
+      if (!state.isLive) return { items: SAMPLE_TASK_ITEMS, isSample: true };
+      const agg = new Map();
+      for (const task of state.tasks) {
+        if (getTaskStatus(task.id) === 'done') continue;
+        if ((task.enName || task.name || '').toLowerCase() === 'collector') continue;
+        if (!Array.isArray(task.objectives)) continue;
+        for (const obj of task.objectives) {
+          const typ = String(obj.type || '').toLowerCase();
+          if (typ !== 'giveitem' && typ !== 'plantitem') continue;
+          if (!Array.isArray(obj.reqItems) || obj.reqItems.length === 0) continue;
+          const itemId = obj.reqItems[0].id;
+          const key = `${itemId}::${obj.foundInRaid ? 'fir' : 'any'}`;
+          let label = (obj.description || '')
+            .replace(/^Hand over (the )?(found in raid )?(item:?\s*)?/i, '')
+            .replace(/を引き渡す$/,'')
+            .replace(/を渡す$/,'')
+            .trim();
+          const cur = agg.get(key) || {
+            id: key,
+            itemId,
+            name: label || itemId,
+            count: 0,
+            fir: Boolean(obj.foundInRaid),
+            iconUrl: /^[0-9a-f]{24}$/i.test(itemId) ? `https://assets.tarkov.dev/${itemId}-icon.webp` : '',
+            tasks: []
+          };
+          cur.count += Number(obj.count || 1);
+          if (!cur.tasks.includes(task.name)) cur.tasks.push(task.name);
+          agg.set(key, cur);
+        }
+      }
+      const list = Array.from(agg.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ja'));
+      if (list.length === 0) return { items: SAMPLE_TASK_ITEMS, isSample: true };
+      return { items: list, isSample: false };
+    }
+
+    function getHideoutItems() {
+      // Prototype sample for layout preview; can be wired to json.tarkov.dev/{mode}/hideout next
+      return { items: SAMPLE_HIDEOUT_ITEMS, isSample: true };
+    }
+
+    function renderItemsView() {
+      const container = document.getElementById('itemsGridContainer');
+      if (!container) return;
+
+      const { items: colItems, isSample: colSample } = getCollectorItems();
+      const { items: taskItems, isSample: taskSample } = getTaskRequiredItems();
+      const { items: hideoutItems, isSample: hoSample } = getHideoutItems();
+
+      // Update sub-tab badge counts
+      const colDone = colItems.filter(it => !!state.collectorOwned[it.id]).length;
+      document.getElementById('collectorTabCount').textContent = `${colDone}/${colItems.length}`;
+      document.getElementById('taskItemTabCount').textContent = String(taskItems.length);
+      document.getElementById('hideoutTabCount').textContent = String(hideoutItems.length);
+
+      // Update sub-tab visual state
+      document.querySelectorAll('#itemsSubTabGroup .item-subtab').forEach(btn => {
+        const active = btn.getAttribute('data-item-tab') === state.itemsSubTab;
+        btn.className = active
+          ? 'item-subtab inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold bg-eft-gold text-gray-950 transition-colors'
+          : 'item-subtab inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md font-semibold text-gray-400 hover:text-gray-200 transition-colors';
+      });
+
+      const firWrap = document.getElementById('itemFirFilterWrap');
+      const stationSelect = document.getElementById('hideoutStationFilter');
+      const notice = document.getElementById('itemsSubNotice');
+      const q = state.itemSearch.trim().toLowerCase();
+
+      firWrap.classList.toggle('hidden', state.itemsSubTab === 'collector');
+      stationSelect.classList.toggle('hidden', state.itemsSubTab !== 'hideout');
+
+      if (state.itemsSubTab === 'collector') {
+        const pct = colItems.length > 0 ? Math.round((colDone / colItems.length) * 100) : 0;
+        document.getElementById('itemsProgressLabel').textContent = 'コレクター収集進捗';
+        document.getElementById('itemsProgressText').textContent = `${colDone} / ${colItems.length} (${pct}%)`;
+        document.getElementById('itemsProgressBar').style.width = `${pct}%`;
+        notice.textContent = colSample ? '※ イメージ確認用サンプル（API接続時はCollector全品に自動連動）' : `Collector 必須アイテム全 ${colItems.length} 品`;
+
+        const filtered = colItems.filter(it => {
+          if (state.itemOnlyIncomplete && state.collectorOwned[it.id]) return false;
+          if (q && !it.name.toLowerCase().includes(q)) return false;
+          return true;
+        });
+
+        container.innerHTML = filtered.length === 0
+          ? '<div class="py-12 text-center text-sm text-gray-400">一致するコレクターアイテムがありません</div>'
+          : `<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+              ${filtered.map(it => {
+                const owned = !!state.collectorOwned[it.id];
+                return `
+                  <button type="button" data-toggle-collector="${escapeHtml(it.id)}" class="group text-left p-3 rounded-xl border transition-all flex flex-col gap-2 ${
+                    owned
+                      ? 'bg-emerald-950/30 border-emerald-600/50 opacity-75 hover:opacity-100'
+                      : 'bg-eft-panel border-eft-border hover:border-eft-gold hover:bg-eft-card'
+                  }">
+                    <div class="flex items-center justify-between gap-2">
+                      <div class="w-11 h-11 rounded-lg bg-eft-bg border border-eft-border flex items-center justify-center overflow-hidden shrink-0">
+                        ${it.iconUrl
+                          ? `<img src="${escapeHtml(it.iconUrl)}" alt="" class="w-10 h-10 object-contain" loading="lazy" />`
+                          : `<i data-lucide="award" class="w-5 h-5 ${owned ? 'text-emerald-400' : 'text-eft-gold'}"></i>`}
+                      </div>
+                      <span class="w-6 h-6 rounded-full border flex items-center justify-center ${
+                        owned ? 'bg-emerald-500 border-emerald-400 text-gray-950' : 'border-gray-600 text-transparent group-hover:border-eft-gold'
+                      }">
+                        <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                      </span>
+                    </div>
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold leading-snug line-clamp-2 ${owned ? 'text-emerald-300 line-through' : 'text-gray-100'}">${escapeHtml(it.name)}</div>
+                      <div class="mt-1 inline-flex items-center gap-1 text-[10px] px-1.5 py-0.2 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300">FIR必須</div>
+                    </div>
+                  </button>
+                `;
+              }).join('')}
+            </div>`;
+      } else if (state.itemsSubTab === 'task') {
+        const doneCount = taskItems.filter(it => (state.taskItemOwned[it.id] || 0) >= it.count).length;
+        const pct = taskItems.length > 0 ? Math.round((doneCount / taskItems.length) * 100) : 0;
+        document.getElementById('itemsProgressLabel').textContent = '未完了タスク品 準備進捗';
+        document.getElementById('itemsProgressText').textContent = `${doneCount} / ${taskItems.length} 種 (${pct}%)`;
+        document.getElementById('itemsProgressBar').style.width = `${pct}%`;
+        notice.textContent = taskSample ? '※ イメージ確認用サンプル（API接続時は未完了タスクから自動集計）' : '未完了タスクの納品・設置アイテムを自動集計中';
+
+        const filtered = taskItems.filter(it => {
+          const owned = state.taskItemOwned[it.id] || 0;
+          if (state.itemOnlyIncomplete && owned >= it.count) return false;
+          if (state.itemFirOnly && !it.fir) return false;
+          if (q && !it.name.toLowerCase().includes(q) && !it.tasks.some(tn => tn.toLowerCase().includes(q))) return false;
+          return true;
+        });
+
+        container.innerHTML = filtered.length === 0
+          ? '<div class="py-12 text-center text-sm text-gray-400">一致するタスク品がありません</div>'
+          : `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+              ${filtered.map(it => {
+                const owned = state.taskItemOwned[it.id] || 0;
+                const complete = owned >= it.count;
+                return `
+                  <div class="p-3.5 rounded-xl border flex items-center gap-3 ${
+                    complete ? 'bg-emerald-950/25 border-emerald-600/40' : 'bg-eft-panel border-eft-border'
+                  }">
+                    <div class="w-12 h-12 rounded-lg bg-eft-bg border border-eft-border flex items-center justify-center overflow-hidden shrink-0">
+                      ${it.iconUrl
+                        ? `<img src="${escapeHtml(it.iconUrl)}" alt="" class="w-11 h-11 object-contain" loading="lazy" />`
+                        : `<i data-lucide="package" class="w-5 h-5 text-eft-gold"></i>`}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-sm font-semibold truncate ${complete ? 'text-emerald-300 line-through' : 'text-gray-100'}">${escapeHtml(it.name)}</span>
+                        ${it.fir ? '<span class="text-[10px] px-1.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 font-semibold">FIR</span>' : ''}
+                      </div>
+                      <div class="text-[11px] text-gray-400 mt-0.5 truncate" title="${escapeHtml(it.tasks.join(' / '))}">
+                        使用タスク: ${escapeHtml(it.tasks.slice(0, 2).join(', '))}${it.tasks.length > 2 ? ` 他${it.tasks.length - 2}件` : ''}
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button type="button" data-item-step="task" data-item-id="${escapeHtml(it.id)}" data-delta="-1" class="w-7 h-7 rounded bg-eft-bg hover:bg-eft-hover border border-eft-border text-gray-300 font-bold">-</button>
+                      <span class="min-w-[48px] text-center text-xs font-bold ${complete ? 'text-emerald-400' : 'text-gray-100'}">${owned} / ${it.count}</span>
+                      <button type="button" data-item-step="task" data-item-id="${escapeHtml(it.id)}" data-delta="1" class="w-7 h-7 rounded bg-eft-bg hover:bg-eft-hover border border-eft-border text-gray-300 font-bold">+</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>`;
+      } else {
+        // Hideout tab
+        const stations = Array.from(new Set(hideoutItems.flatMap(i => i.stations.map(s => s.replace(/\s+Lv\.\d+$/, ''))))).sort();
+        const prevSt = state.hideoutStationFilter;
+        stationSelect.innerHTML = '<option value="all">全設備</option>' + stations.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+        stationSelect.value = stations.includes(prevSt) ? prevSt : 'all';
+        state.hideoutStationFilter = stationSelect.value;
+
+        const doneCount = hideoutItems.filter(it => (state.hideoutItemOwned[it.id] || 0) >= it.count).length;
+        const pct = hideoutItems.length > 0 ? Math.round((doneCount / hideoutItems.length) * 100) : 0;
+        document.getElementById('itemsProgressLabel').textContent = 'ハイドアウト品 準備進捗';
+        document.getElementById('itemsProgressText').textContent = `${doneCount} / ${hideoutItems.length} 種 (${pct}%)`;
+        document.getElementById('itemsProgressBar').style.width = `${pct}%`;
+        notice.textContent = '※ レイアウトイメージ（OKであれば json.tarkov.dev の全ハイドアウト設備データと本接続します）';
+
+        const filtered = hideoutItems.filter(it => {
+          const owned = state.hideoutItemOwned[it.id] || 0;
+          if (state.itemOnlyIncomplete && owned >= it.count) return false;
+          if (state.itemFirOnly && !it.fir) return false;
+          if (state.hideoutStationFilter !== 'all' && !it.stations.some(s => s.startsWith(state.hideoutStationFilter))) return false;
+          if (q && !it.name.toLowerCase().includes(q) && !it.stations.some(s => s.toLowerCase().includes(q))) return false;
+          return true;
+        });
+
+        container.innerHTML = filtered.length === 0
+          ? '<div class="py-12 text-center text-sm text-gray-400">一致するハイドアウト品がありません</div>'
+          : `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+              ${filtered.map(it => {
+                const owned = state.hideoutItemOwned[it.id] || 0;
+                const complete = owned >= it.count;
+                return `
+                  <div class="p-3.5 rounded-xl border flex items-center gap-3 ${
+                    complete ? 'bg-emerald-950/25 border-emerald-600/40' : 'bg-eft-panel border-eft-border'
+                  }">
+                    <div class="w-12 h-12 rounded-lg bg-eft-bg border border-eft-border flex items-center justify-center shrink-0">
+                      <i data-lucide="wrench" class="w-5 h-5 text-eft-gold"></i>
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <div class="flex items-center gap-1.5 flex-wrap">
+                        <span class="text-sm font-semibold truncate ${complete ? 'text-emerald-300 line-through' : 'text-gray-100'}">${escapeHtml(it.name)}</span>
+                        ${it.fir ? '<span class="text-[10px] px-1.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 font-semibold">FIR</span>' : ''}
+                      </div>
+                      <div class="flex flex-wrap gap-1 mt-1">
+                        ${it.stations.map(st => `<span class="text-[10px] px-1.5 py-0.2 rounded bg-eft-bg border border-eft-border text-gray-300">${escapeHtml(st)}</span>`).join('')}
+                      </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      <button type="button" data-item-step="hideout" data-item-id="${escapeHtml(it.id)}" data-delta="-1" class="w-7 h-7 rounded bg-eft-bg hover:bg-eft-hover border border-eft-border text-gray-300 font-bold">-</button>
+                      <span class="min-w-[48px] text-center text-xs font-bold ${complete ? 'text-emerald-400' : 'text-gray-100'}">${owned} / ${it.count}</span>
+                      <button type="button" data-item-step="hideout" data-item-id="${escapeHtml(it.id)}" data-delta="1" class="w-7 h-7 rounded bg-eft-bg hover:bg-eft-hover border border-eft-border text-gray-300 font-bold">+</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>`;
+      }
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function setMainTab(tab) {
+      state.mainTab = tab;
+      const tasksWs = document.getElementById('tasksWorkspace');
+      const itemsWs = document.getElementById('itemsWorkspace');
+      const mobileBar = document.getElementById('mobileTasksTabBar');
+      const btnTasks = document.getElementById('mainTabTasksBtn');
+      const btnItems = document.getElementById('mainTabItemsBtn');
+
+      if (tab === 'items') {
+        tasksWs.classList.add('hidden');
+        if (mobileBar) mobileBar.classList.add('hidden');
+        itemsWs.classList.remove('hidden');
+        itemsWs.classList.add('flex');
+        btnTasks.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold transition-colors text-gray-400 hover:text-gray-200';
+        btnItems.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold transition-colors bg-eft-gold text-gray-950';
+        renderItemsView();
+      } else {
+        itemsWs.classList.add('hidden');
+        itemsWs.classList.remove('flex');
+        tasksWs.classList.remove('hidden');
+        if (mobileBar) mobileBar.classList.remove('hidden');
+        btnTasks.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold transition-colors bg-eft-gold text-gray-950';
+        btnItems.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold transition-colors text-gray-400 hover:text-gray-200';
+        setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(false); }, 60);
+      }
+    }
+
     function renderAll() {
       renderProgress();
       renderTaskList();
       renderTaskDetail();
+      if (state.mainTab === 'items') renderItemsView();
     }
 
     function copyTextSafe(text) {
@@ -1924,12 +2484,26 @@
     function initEventListeners() {
       document.getElementById('taskListContainer').addEventListener('click', (e) => {
         if (e.target.closest('[data-wiki-link]')) return;
+        const revertBtn = e.target.closest('[data-revert-status]');
+        if (revertBtn) {
+          e.stopPropagation();
+          const id = revertBtn.getAttribute('data-revert-status');
+          const t = state.tasks.find(x => x.id === id);
+          const prevStatus = getTaskStatus(id);
+          const nextStatus = prevStatus === 'done' ? 'active' : 'todo';
+          state.statuses[id] = nextStatus;
+          saveState();
+          renderAll();
+          if (t) showToast(nextStatus === 'active' ? `「${t.name}」を進行中に戻しました` : `「${t.name}」をアンロックに戻しました`);
+          return;
+        }
         const stBtn = e.target.closest('[data-cycle-status]');
         if (stBtn) {
           e.stopPropagation();
           const id = stBtn.getAttribute('data-cycle-status');
           const cur = getTaskStatus(id);
-          state.statuses[id] = cur === 'todo' ? 'active' : (cur === 'active' ? 'done' : 'todo');
+          if (cur === 'done') return;
+          state.statuses[id] = cur === 'todo' ? 'active' : 'done';
           saveState();
           renderAll();
           return;
@@ -1975,6 +2549,12 @@
       document.getElementById('kappaOnlyBtn').addEventListener('click', () => { state.kappaOnly = !state.kappaOnly; syncFilterVisuals(); renderTaskList(); });
       document.getElementById('hasCoordsBtn').addEventListener('click', () => { state.hasCoordsOnly = !state.hasCoordsOnly; syncFilterVisuals(); renderTaskList(); });
       document.getElementById('autoOpenWikiSelect').addEventListener('change', (e) => { state.autoOpenWiki = e.target.value; saveState(); });
+      document.getElementById('mapSwitcherSelect').addEventListener('change', (e) => {
+        state.manualMapKey = e.target.value;
+        const task = state.tasks.find(t => t.id === state.selectedTaskId);
+        renderInteractiveMap(task);
+      });
+
       document.getElementById('showActiveOnMapToggle').addEventListener('change', (e) => {
         state.showActiveOnMap = e.target.checked;
         renderTaskDetail();
@@ -2002,6 +2582,56 @@
       document.getElementById('langEnBtn').addEventListener('click', () => { if (state.lang !== 'en') { state.lang = 'en'; saveState(); syncFilterVisuals(); fetchTasksFromApi(false); } });
       document.getElementById('reloadApiBtn').addEventListener('click', () => fetchTasksFromApi(true));
       document.getElementById('retryBannerBtn').addEventListener('click', () => fetchTasksFromApi(true));
+      // Main tab switching (Tasks & Map vs Items Management)
+      document.getElementById('mainTabTasksBtn').addEventListener('click', () => setMainTab('tasks'));
+      document.getElementById('mainTabItemsBtn').addEventListener('click', () => setMainTab('items'));
+
+      // Items sub-tabs & filters
+      document.querySelectorAll('#itemsSubTabGroup .item-subtab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.itemsSubTab = btn.getAttribute('data-item-tab');
+          renderItemsView();
+        });
+      });
+      document.getElementById('itemSearchInput').addEventListener('input', (e) => {
+        state.itemSearch = e.target.value;
+        renderItemsView();
+      });
+      document.getElementById('itemOnlyIncompleteToggle').addEventListener('change', (e) => {
+        state.itemOnlyIncomplete = e.target.checked;
+        renderItemsView();
+      });
+      document.getElementById('itemFirOnlyToggle').addEventListener('change', (e) => {
+        state.itemFirOnly = e.target.checked;
+        renderItemsView();
+      });
+      document.getElementById('hideoutStationFilter').addEventListener('change', (e) => {
+        state.hideoutStationFilter = e.target.value;
+        renderItemsView();
+      });
+
+      // Delegated clicks inside Items grid (Collector toggle & +/- counters)
+      document.getElementById('itemsGridContainer').addEventListener('click', (e) => {
+        const colBtn = e.target.closest('[data-toggle-collector]');
+        if (colBtn) {
+          const id = colBtn.getAttribute('data-toggle-collector');
+          state.collectorOwned[id] = !state.collectorOwned[id];
+          saveState();
+          renderItemsView();
+          return;
+        }
+        const stepBtn = e.target.closest('[data-item-step]');
+        if (stepBtn) {
+          const kind = stepBtn.getAttribute('data-item-step');
+          const id = stepBtn.getAttribute('data-item-id');
+          const delta = Number(stepBtn.getAttribute('data-delta') || 0);
+          const store = kind === 'hideout' ? state.hideoutItemOwned : state.taskItemOwned;
+          store[id] = Math.max(0, (store[id] || 0) + delta);
+          saveState();
+          renderItemsView();
+        }
+      });
+
       document.getElementById('mobileTabList').addEventListener('click', () => setMobileTab('list'));
       document.getElementById('mobileTabDetail').addEventListener('click', () => setMobileTab('detail'));
 
