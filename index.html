@@ -113,6 +113,37 @@
       background: rgba(59, 130, 246, 0.85);
       border: 1.5px solid #93c5fd;
     }
+    .eft-extract-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.75);
+      border: 1px solid rgba(255,255,255,0.25);
+      pointer-events: auto;
+    }
+    .eft-extract-pmc { background: rgba(16, 185, 129, 0.92); color: #052e16; }
+    .eft-extract-scav { background: rgba(245, 158, 11, 0.92); color: #1c1917; }
+    .eft-extract-shared { background: rgba(6, 182, 212, 0.92); color: #083344; }
+    .eft-extract-transit { background: rgba(168, 85, 247, 0.92); color: #faf5ff; }
+    .eft-map-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 5px;
+      border: 1.5px solid rgba(12, 14, 18, 0.95);
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.7);
+      color: #0c0e12;
+      transition: transform 0.12s ease;
+    }
+    .eft-map-icon:hover { transform: scale(1.22); z-index: 900 !important; }
+    .eft-map-icon svg { width: 12px; height: 12px; stroke-width: 2.3; }
   </style>
 </head>
 <body class="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-eft-bg text-gray-200 antialiased">
@@ -135,6 +166,10 @@
         <button id="mainTabItemsBtn" type="button" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-bold transition-colors text-gray-300 hover:text-white hover:bg-eft-card">
           <i data-lucide="package" class="w-4 h-4"></i>
           <span>アイテム管理</span>
+        </button>
+        <button id="mainTabMapBtn" type="button" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-bold transition-colors text-gray-300 hover:text-white hover:bg-eft-card">
+          <i data-lucide="map" class="w-4 h-4"></i>
+          <span>マップ管理</span>
         </button>
       </div>
 
@@ -443,6 +478,73 @@
     <div id="itemsGridContainer" class="flex-1 overflow-y-auto p-4 sm:p-6"></div>
   </section>
 
+  <!-- Map Management Workspace (Interactive Tarkov.dev-style Map Explorer) -->
+  <section id="mapExplorerWorkspace" class="hidden flex-1 min-h-0 flex-col lg:flex-row bg-eft-bg overflow-hidden relative">
+    <!-- Left Layer Controls Sidebar -->
+    <aside id="mapExplorerSidebar" class="w-full lg:w-[290px] xl:w-[310px] shrink-0 bg-eft-panel border-b lg:border-b-0 lg:border-r border-eft-border flex flex-col max-h-[45%] lg:max-h-none min-h-0 overflow-hidden z-10">
+      <!-- Map Selector & Meta -->
+      <div class="shrink-0 p-3 border-b border-eft-border space-y-2.5 bg-eft-bg/40">
+        <div class="flex items-center gap-2">
+          <i data-lucide="map" class="w-4 h-4 text-eft-gold shrink-0"></i>
+          <select id="explorerMapSelect" aria-label="探索マップ選択" class="flex-1 px-2.5 py-1.5 rounded-lg bg-eft-bg border border-eft-border hover:border-eft-gold text-sm font-bold text-gray-100 focus:outline-none focus:border-eft-gold cursor-pointer">
+            <option value="woods">Woods</option>
+          </select>
+        </div>
+        <div id="explorerMapMeta" class="flex items-center justify-between text-[11px] text-gray-400">
+          <span>レイド時間: --分 / 人数: --</span>
+          <span id="explorerVisiblePinCount" class="text-eft-gold font-semibold">0 ピン表示中</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5 text-[11px]">
+          <button id="explorerPresetDefaultBtn" type="button" class="py-1 rounded bg-eft-card hover:bg-eft-hover border border-eft-gold/40 text-eft-gold font-semibold">おすすめ</button>
+          <button id="explorerSelectAllBtn" type="button" class="py-1 rounded bg-eft-card hover:bg-eft-hover border border-eft-border text-gray-300">全ON</button>
+          <button id="explorerClearAllBtn" type="button" class="py-1 rounded bg-eft-card hover:bg-eft-hover border border-eft-border text-gray-300">全OFF</button>
+        </div>
+      </div>
+
+      <!-- Scrollable Layer Checkboxes -->
+      <div id="explorerLayersContainer" class="flex-1 overflow-y-auto p-3 space-y-3"></div>
+    </aside>
+
+    <!-- Right Full-Area Interactive Map -->
+    <div class="flex-1 min-h-[360px] flex flex-col relative bg-[#0d1015]">
+      <!-- Top Floating Toolbar (Style Switcher + Floor Switcher + Actions) -->
+      <div class="shrink-0 px-3.5 py-2 bg-eft-panel border-b border-eft-border flex items-center justify-between gap-2 flex-wrap z-10">
+        <div class="flex items-center gap-2 flex-wrap">
+          <button id="toggleExplorerSidebarBtn" type="button" class="inline-flex items-center gap-1 px-2 py-1 rounded bg-eft-card hover:bg-eft-hover border border-eft-border text-xs text-gray-200">
+            <i data-lucide="panel-left" class="w-3.5 h-3.5 text-eft-gold"></i>
+            <span>レイヤー</span>
+          </button>
+
+          <!-- Map Style Variant Switcher (2D SVG / Satellite / 3D) -->
+          <div id="explorerVariantGroup" class="inline-flex items-center rounded-md bg-eft-bg border border-eft-border p-0.5 gap-0.5 text-[11px]"></div>
+
+          <!-- Floor / Level Switcher (All / Basement / 1F / 2F / 3F...) -->
+          <div id="explorerFloorGroup" class="hidden inline-flex items-center rounded-md bg-eft-bg border border-eft-border p-0.5 gap-0.5 text-[11px] flex-wrap"></div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span id="explorerMapStatusText" class="hidden xl:inline text-[11px] text-gray-400"></span>
+          <button id="explorerFitAllBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-eft-card hover:bg-eft-hover border border-eft-border text-xs text-gray-200">
+            <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-eft-gold"></i>
+            <span>全体表示</span>
+          </button>
+          <a id="explorerWikiMapLink" href="https://escapefromtarkov.fandom.com/wiki/Map_of_Tarkov" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-eft-card hover:bg-eft-hover border border-eft-border text-xs text-eft-gold">
+            <i data-lucide="external-link" class="w-3 h-3"></i>
+            <span>Wikiマップ</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Leaflet Map Container -->
+      <div id="explorerLeafletMap" class="flex-1 w-full relative z-0" style="min-height: 320px;"></div>
+
+      <!-- Bottom-Right Live Coordinate Readout (Tarkov.dev style) -->
+      <div id="explorerCoordReadout" class="pointer-events-none absolute bottom-3 right-3 z-[500] px-2.5 py-1 rounded bg-eft-panel/90 border border-eft-border text-[11px] font-mono text-gray-300 shadow-lg">
+        X: -- &nbsp; Z: --
+      </div>
+    </div>
+  </section>
+
   <footer class="shrink-0 bg-eft-panel border-t border-eft-border px-4 py-1 text-[10px] text-gray-500 flex items-center justify-between gap-2 flex-wrap">
     <span>非公式ファンツール（Escape from Tarkov は Battlestate Games の商標です）</span>
     <span class="flex items-center gap-2">
@@ -659,7 +761,115 @@
       hideoutLive: false,
       hideoutStationsCollapsed: false,
       hideoutShowToMax: false,
+      explorerMapKey: 'woods',
+      explorerVariantId: null,
+      explorerFloor: 'all',
+      explorerAvailableFloors: [], // [{ id, label, heightRange }]
+      explorerSidebarOpen: true,
+      explorerMapsData: {},     // canonicalMapKey -> { name, raidDuration, players, extracts, transits, spawns, locks, switches, hazards, containers }
+      explorerMapsLive: false,
+      explorerLayers: {
+        activeTasks: true,
+        extractPmc: true,
+        extractScav: false,
+        extractShared: true,
+        transits: false,
+        spawns: false,
+        locks: false,
+        switches: false,
+        hazards: false,
+        lootSafe: true,
+        lootStash: true,
+        lootJacket: false,
+        lootPc: false,
+        lootMed: false,
+        lootWeapon: false,
+        lootTech: false,
+        lootOther: false
+      },
       resetArmed: false,
+    };
+
+    const EXPLORER_LAYER_GROUPS = [
+      {
+        title: 'タスク・脱出',
+        items: [
+          { key: 'activeTasks', label: '進行中のタスク', color: '#3b82f6' },
+          { key: 'extractPmc', label: 'PMC 脱出地点', color: '#10b981' },
+          { key: 'extractScav', label: 'Scav 脱出地点', color: '#f59e0b' },
+          { key: 'extractShared', label: 'Co-op / 共有脱出', color: '#06b6d4' },
+          { key: 'transits', label: 'トランジット (マップ移動)', color: '#a855f7' }
+        ]
+      },
+      {
+        title: 'ルートコンテナ (アイテム漁り)',
+        items: [
+          { key: 'lootSafe', label: '金庫 (Safe)', color: '#facc15' },
+          { key: 'lootStash', label: 'スタッシュ (Hidden Stash)', color: '#fb923c' },
+          { key: 'lootJacket', label: 'ジャケット (鍵湧き)', color: '#38bdf8' },
+          { key: 'lootPc', label: 'PCブロック', color: '#818cf8' },
+          { key: 'lootMed', label: '医療バッグ / クレート', color: '#f87171' },
+          { key: 'lootWeapon', label: '武器箱 (Weapon Box)', color: '#a3e635' },
+          { key: 'lootTech', label: '工具箱 / テクニカル', color: '#2dd4bf' },
+          { key: 'lootOther', label: 'その他コンテナ (バッグ・木箱等)', color: '#9ca3af' }
+        ]
+      },
+      {
+        title: 'ギミック・危険・スポーン',
+        items: [
+          { key: 'locks', label: '鍵が必要な扉 (Locks)', color: '#fde047' },
+          { key: 'switches', label: 'スイッチ (Switches)', color: '#4ade80' },
+          { key: 'hazards', label: '危険地帯 (地雷・スナイパー)', color: '#ef4444' },
+          { key: 'spawns', label: 'スポーン地点 (PMC等)', color: '#f43f5e' }
+        ]
+      }
+    ];
+
+    let explorerLeafletMap = null;
+    let explorerCurrentKey = null;
+    let explorerLayerGroup = null;
+    let explorerCanvasRenderer = null;
+    let explorerMapBounds = null;
+    let explorerResizeObserver = null;
+    let explorerSvgElement = null;
+
+    // Verified Escape from Tarkov static container template IDs (fallback if items dictionary misses any)
+    const KNOWN_CONTAINER_IDS = {
+      '578f8782245977354405a1e3': { name: 'Safe', cat: 'lootSafe' },
+      '578f8778245977358849a9b5': { name: 'Jacket', cat: 'lootJacket' },
+      '5d6d2b5486f774785c2ba8ea': { name: 'Ground cache', cat: 'lootStash' },
+      '5d6d2bb386f774785b07a77a': { name: 'Buried barrel cache', cat: 'lootStash' },
+      '5909d36d86f774660f0bb900': { name: 'PC block', cat: 'lootPc' },
+      '5909d45286f77465a8136dc6': { name: 'PC block', cat: 'lootPc' },
+      '5909d24f86f77466f56e6855': { name: 'Medbag SMU06', cat: 'lootMed' },
+      '5909d4c186f7746ad34e805a': { name: 'Medcase', cat: 'lootMed' },
+      '5d6fe50986f77449d97f7463': { name: 'Medical supply crate', cat: 'lootMed' },
+      '578f87ad245977356274f2cc': { name: 'Weapon box', cat: 'lootWeapon' },
+      '5909d5ef86f77467974efbd8': { name: 'Weapon box', cat: 'lootWeapon' },
+      '5909d76c86f77471e53d2adf': { name: 'Weapon box', cat: 'lootWeapon' },
+      '5909d7cf86f77470ee57d75a': { name: 'Weapon box', cat: 'lootWeapon' },
+      '5909d89086f77472591234a0': { name: 'Weapon box', cat: 'lootWeapon' },
+      '5909d50c86f774659e6aaebe': { name: 'Toolbox', cat: 'lootTech' },
+      '5d6fd45b86f774317075ed43': { name: 'Technical supply crate', cat: 'lootTech' },
+      '578f87b7245977356274f2cd': { name: 'Drawer', cat: 'lootOther' },
+      '578f87a3245977356274f2cb': { name: 'Duffle bag', cat: 'lootOther' },
+      '5909e4b686f7747f5b744fa4': { name: 'Dead Scav', cat: 'lootOther' },
+      '578f879c24597735401e6bc6': { name: 'Cash register', cat: 'lootSafe' }
+    };
+
+    const EXPLORER_ICON_SVGS = {
+      lootSafe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M12 9v6"/></svg>',
+      lootStash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M4 10h16v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-9Z"/><path d="M2 10l3-5h14l3 5"/><path d="M10 14h4"/></svg>',
+      lootJacket: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M8 4 4 8l2 2 2-1v11h8V9l2 1 2-2-4-4-2 2h-4L8 4Z"/></svg>',
+      lootPc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+      lootMed: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 9v6M9 12h6"/></svg>',
+      lootWeapon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>',
+      lootTech: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg>',
+      lootOther: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/></svg>',
+      locks: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6M15.5 7.5 19 11"/></svg>',
+      switches: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/></svg>',
+      hazards: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/></svg>',
+      spawns: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="7" r="4"/><path d="M5.5 21a6.5 6.5 0 0 1 13 0"/></svg>'
     };
 
     // Prototype sample items for immediate visual preview when offline or before hideout API load
@@ -1026,13 +1236,100 @@
             const rawSvgBounds = Array.isArray(interactive?.svgBounds) ? interactive.svgBounds : interactive?.bounds;
             if (interactive && Array.isArray(rawSvgBounds)) {
               const svgFile = SVG_MAP_FILES[norm];
+              const variants = [];
+              const seenVariantKeys = new Set();
+              const addVariant = (v) => {
+                const dedupKey = v.isTile ? `tile::${v.tilePath}` : `svg::${v.svgUrl}`;
+                if (seenVariantKeys.has(dedupKey)) return;
+                seenVariantKeys.add(dedupKey);
+                variants.push(v);
+              };
+
+              if (Array.isArray(entry.maps)) {
+                entry.maps.forEach((m, idx) => {
+                  if (!m || typeof m !== 'object') return;
+                  const svgB = Array.isArray(m.svgBounds) ? m.svgBounds : m.bounds;
+                  const tileB = Array.isArray(m.bounds) ? m.bounds : m.svgBounds;
+                  if (!Array.isArray(svgB) && !Array.isArray(tileB)) return;
+
+                  const rot = Number(m.coordinateRotation ?? entry.coordinateRotation ?? 0);
+                  const transform = Array.isArray(m.transform) ? m.transform : (Array.isArray(interactive.transform) ? interactive.transform : null);
+                  const layers = Array.isArray(m.layers) ? m.layers : [];
+                  const minZ = typeof m.minZoom === 'number' ? m.minZoom : 1;
+                  const maxZ = typeof m.maxZoom === 'number' ? m.maxZoom : 6;
+
+                  // 1) 2D SVG variant (always add if svgPath exists, or if interactive entry & we have official SVG)
+                  const resolvedSvgUrl = m.svgPath || (svgFile ? `${SVG_MAP_BASE}/${svgFile}` : '');
+                  if (m.svgPath || (!m.tilePath && svgFile)) {
+                    const hasSvgAlready = variants.some(v => !v.isTile);
+                    const rawLabel = m.source || m.projection || '2D';
+                    addVariant({
+                      id: `${m.key || 'svg'}-2d-${idx}`,
+                      label: hasSvgAlready ? `2D (${rawLabel})` : '2Dマップ',
+                      isTile: false,
+                      tilePath: '',
+                      svgUrl: resolvedSvgUrl,
+                      svgBounds: svgB || tileB,
+                      bounds: tileB || svgB,
+                      coordinateRotation: rot,
+                      transform,
+                      minZoom: minZ,
+                      maxZoom: maxZ,
+                      layers
+                    });
+                  }
+
+                  // 2) Satellite / Tile variant (add separately even if the same object also had svgPath!)
+                  if (m.tilePath) {
+                    const hasTileAlready = variants.some(v => v.isTile);
+                    const rawLabel = m.source || m.projection || 'Satellite';
+                    const isSat = /sat|aerial|ortho/i.test(`${rawLabel} ${m.key || ''} ${m.tilePath}`);
+                    addVariant({
+                      id: `${m.key || 'tile'}-sat-${idx}`,
+                      label: hasTileAlready ? `衛星 (${rawLabel})` : (isSat ? '衛星画像' : '衛星 / タイル'),
+                      isTile: true,
+                      tilePath: m.tilePath,
+                      svgUrl: '',
+                      svgBounds: tileB || svgB,
+                      bounds: tileB || svgB,
+                      coordinateRotation: rot,
+                      transform,
+                      minZoom: minZ,
+                      maxZoom: maxZ,
+                      layers
+                    });
+                  }
+                });
+              }
+
+              // Ensure a 2D SVG variant exists as primary default whenever we have an official SVG file
+              if (!variants.some(v => !v.isTile) && (svgFile || interactive.svgPath)) {
+                addVariant({
+                  id: 'default-svg',
+                  label: '2Dマップ',
+                  isTile: false,
+                  tilePath: '',
+                  svgUrl: svgFile ? `${SVG_MAP_BASE}/${svgFile}` : (interactive.svgPath || ''),
+                  svgBounds: rawSvgBounds,
+                  bounds: Array.isArray(interactive.bounds) ? interactive.bounds : rawSvgBounds,
+                  coordinateRotation: Number(interactive.coordinateRotation ?? entry.coordinateRotation ?? 0),
+                  transform: Array.isArray(interactive.transform) ? interactive.transform : null,
+                  minZoom: 1,
+                  maxZoom: 6,
+                  layers: Array.isArray(interactive.layers) ? interactive.layers : []
+                });
+              }
+
+              // ALWAYS sort so 2D SVG comes first (default initial view), Satellite second
+              variants.sort((a, b) => Number(a.isTile) - Number(b.isTile));
               parsed[norm] = {
                 normalizedName: norm,
                 svgUrl: svgFile ? `${SVG_MAP_BASE}/${svgFile}` : (interactive.svgPath || ''),
                 svgBounds: rawSvgBounds,
                 bounds: Array.isArray(interactive.bounds) ? interactive.bounds : rawSvgBounds,
                 coordinateRotation: Number(interactive.coordinateRotation ?? entry.coordinateRotation ?? 0),
-                transform: Array.isArray(interactive.transform) ? interactive.transform : null
+                transform: Array.isArray(interactive.transform) ? interactive.transform : null,
+                variants
               };
             }
           }
@@ -1061,18 +1358,33 @@
       return applyRotation(pos, cfg?.coordinateRotation || 0);
     }
 
-    function getLeafletBoundsFromConfig(cfg) {
-      const b = cfg?.svgBounds || cfg?.bounds;
-      if (!Array.isArray(b) || b.length < 2) {
-        return [[-500, -500], [500, 500]];
-      }
-      const rot = cfg?.coordinateRotation || 0;
+    function rawBoundsToLeaflet(b, rot) {
+      if (!Array.isArray(b) || b.length < 2) return null;
       const p0 = applyRotation({ x: b[0][0], z: b[0][1] }, rot);
       const p1 = applyRotation({ x: b[1][0], z: b[1][1] }, rot);
       return [
         [Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1])],
         [Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1])]
       ];
+    }
+
+    function getLeafletBoundsFromConfig(cfg) {
+      const rot = cfg?.coordinateRotation || 0;
+      const b = cfg?.svgBounds || cfg?.bounds;
+      return rawBoundsToLeaflet(b, rot) || [[-500, -500], [500, 500]];
+    }
+
+    function getFitLeafletBoundsFromConfig(cfg) {
+      const rot = cfg?.coordinateRotation || 0;
+      const bSvg = rawBoundsToLeaflet(cfg?.svgBounds, rot);
+      const bMap = rawBoundsToLeaflet(cfg?.bounds, rot);
+      if (bSvg && bMap) {
+        return [
+          [Math.min(bSvg[0][0], bMap[0][0]), Math.min(bSvg[0][1], bMap[0][1])],
+          [Math.max(bSvg[1][0], bMap[1][0]), Math.max(bSvg[1][1], bMap[1][1])]
+        ];
+      }
+      return bSvg || bMap || [[-500, -500], [500, 500]];
     }
 
     function buildCrsForMap(cfg) {
@@ -1106,9 +1418,9 @@
       currentMapBounds = mapBounds;
       leafletMap = L.map(container, {
         crs,
-        minZoom: -1,
+        minZoom: -5,
         maxZoom: 6,
-        zoomSnap: 0.25,
+        zoomSnap: 0.1,
         zoomDelta: 0.5,
         attributionControl: false
       });
@@ -2391,6 +2703,7 @@
           state.hideoutStations = stations;
           state.hideoutLive = true;
           if (state.mainTab === 'items') renderItemsView();
+      if (state.mainTab === 'map') renderMapExplorer();
         }
       } catch {}
     }
@@ -2690,29 +3003,736 @@
       if (window.lucide) lucide.createIcons();
     }
 
+    function classifyLootContainer(nameStr) {
+      const s = String(nameStr || '').toLowerCase();
+      if (s.includes('safe') || s.includes('金庫') || s.includes('cash register')) return 'lootSafe';
+      if (s.includes('stash') || s.includes('cache') || s.includes('buried') || s.includes('スタッシュ')) return 'lootStash';
+      if (s.includes('jacket') || s.includes('ジャケット')) return 'lootJacket';
+      if (s.includes('pc') || s.includes('computer') || s.includes('パソコン')) return 'lootPc';
+      if (s.includes('med') || s.includes('医療')) return 'lootMed';
+      if (s.includes('weapon') || s.includes('grenade') || s.includes('ammo') || s.includes('武器')) return 'lootWeapon';
+      if (s.includes('tool') || s.includes('technical') || s.includes('supply') || s.includes('工具')) return 'lootTech';
+      return 'lootOther';
+    }
+
+    async function fetchMapDetailsFromApi() {
+      const mode = state.gameMode;
+      const lang = state.lang;
+      try {
+        const [mapsRes, mapsDictLang, mapsDictEn, itemsDictLang, itemsDictEn] = await Promise.all([
+          fetchJsonOptional(`${JSON_API_BASE}/${mode}/maps`),
+          fetchJsonOptional(`${JSON_API_BASE}/regular/maps_${lang}`),
+          lang === 'en' ? Promise.resolve(null) : fetchJsonOptional(`${JSON_API_BASE}/regular/maps_en`),
+          fetchJsonOptional(`${JSON_API_BASE}/regular/items_${lang}`),
+          lang === 'en' ? Promise.resolve(null) : fetchJsonOptional(`${JSON_API_BASE}/regular/items_en`)
+        ]);
+        if (!mapsRes) return;
+
+        const { list: rawMaps } = unwrapCollection(
+          mapsRes,
+          ['Map', 'maps', 'Maps'],
+          (o) => o && typeof o === 'object' && ('extracts' in o || 'normalizedName' in o || 'raidDuration' in o)
+        );
+        const mDict = unwrapDict(mapsDictLang);
+        const mDictEn = unwrapDict(mapsDictEn);
+        const iDict = unwrapDict(itemsDictLang);
+        const iDictEn = unwrapDict(itemsDictEn);
+
+        const resolveContainerInfo = (ref) => {
+          if (!ref) return { label: 'Container', category: 'lootOther' };
+          const id = typeof ref === 'string' ? ref : (ref.id || ref.lootContainer || '');
+          const rawName = (typeof ref === 'object' && typeof ref.name === 'string') ? ref.name : '';
+          const known = KNOWN_CONTAINER_IDS[id];
+          const enFromDict = (id && (iDictEn[`${id} Name`] || iDictEn[id] || mDictEn[`${id} Name`] || mDictEn[id])) || '';
+          const locFromDict = (id && (iDict[`${id} Name`] || iDict[id] || mDict[`${id} Name`] || mDict[id])) || '';
+          const enName = enFromDict || resolveText(rawName, iDictEn, mDictEn, known?.name || '') || known?.name || '';
+          const locName = locFromDict || resolveText(rawName, iDict, mDict, enName) || enName || 'Container';
+          const category = known ? known.cat : classifyLootContainer(`${enName} ${locName}`);
+          return { label: locName, category };
+        };
+
+        const parsed = {};
+        for (const rm of rawMaps) {
+          if (!rm || typeof rm !== 'object') continue;
+          const rawNorm = rm.normalizedName || rm.id || '';
+          const cKey = canonicalizeMapKey(rawNorm, rm.name);
+          if (!cKey || (!SVG_MAP_FILES[cKey] && !state.mapsConfig[cKey])) continue;
+          // Prefer primary map variant (avoid overwriting ground-zero with ground-zero-21 if primary already has data)
+          if (parsed[cKey] && (rawNorm === 'ground-zero-21' || rawNorm === 'night-factory')) continue;
+
+          const mapName = normalizeMapDisplayName(cKey, resolveText(rm.name, mDict, mDictEn, rawNorm) || DEFAULT_MAP_LABELS[cKey] || cKey);
+          const extracts = Array.isArray(rm.extracts) ? rm.extracts.filter(e => e?.position).map(e => ({
+            name: resolveText(e.name, mDict, mDictEn, e.id) || 'Extract',
+            faction: String(e.faction || 'pmc').toLowerCase(),
+            position: e.position
+          })) : [];
+
+          const transits = Array.isArray(rm.transits) ? rm.transits.filter(t => t?.position).map(t => ({
+            name: resolveText(t.description || t.name, mDict, mDictEn, t.id) || 'Transit',
+            position: t.position
+          })) : [];
+
+          const spawns = Array.isArray(rm.spawns) ? rm.spawns.filter(s => s?.position).map(s => ({
+            sides: Array.isArray(s.sides) ? s.sides : [],
+            categories: Array.isArray(s.categories) ? s.categories : [],
+            position: s.position
+          })) : [];
+
+          const locks = Array.isArray(rm.locks) ? rm.locks.filter(l => l?.position).map(l => {
+            const keyId = typeof l.key === 'string' ? l.key : (l.key?.id || '');
+            const keyName = keyId ? (iDict[`${keyId} Name`] || iDict[keyId] || iDictEn[`${keyId} Name`] || iDictEn[keyId] || '') : '';
+            return {
+              lockType: l.lockType || 'Key',
+              keyName,
+              needsPower: Boolean(l.needsPower),
+              position: l.position
+            };
+          }) : [];
+
+          const switches = Array.isArray(rm.switches) ? rm.switches.filter(sw => sw?.position).map(sw => ({
+            name: resolveText(sw.name, mDict, mDictEn, sw.id) || 'Switch',
+            position: sw.position
+          })) : [];
+
+          const hazards = Array.isArray(rm.hazards) ? rm.hazards.filter(h => h?.position || (Array.isArray(h?.outline) && h.outline.length >= 3)).map(h => ({
+            hazardType: h.hazardType || 'hazard',
+            name: resolveText(h.name, mDict, mDictEn, h.hazardType) || 'Hazard',
+            position: h.position || null,
+            outline: Array.isArray(h.outline) ? h.outline : []
+          })) : [];
+
+          const containers = Array.isArray(rm.lootContainers) ? rm.lootContainers.filter(lc => lc?.position).map(lc => {
+            const info = resolveContainerInfo(lc.lootContainer || lc.container || lc.lootContainerId);
+            return {
+              name: info.label,
+              category: info.category,
+              position: lc.position
+            };
+          }) : [];
+
+          parsed[cKey] = {
+            key: cKey,
+            name: mapName,
+            raidDuration: rm.raidDuration || null,
+            players: rm.players || null,
+            extracts,
+            transits,
+            spawns,
+            locks,
+            switches,
+            hazards,
+            containers
+          };
+        }
+
+        if (Object.keys(parsed).length > 0) {
+          state.explorerMapsData = parsed;
+          state.explorerMapsLive = true;
+          populateExplorerMapSelect();
+          if (state.mainTab === 'map') renderMapExplorer();
+        }
+      } catch {}
+    }
+
+    function populateExplorerMapSelect() {
+      const sel = document.getElementById('explorerMapSelect');
+      if (!sel) return;
+      const byKey = new Map();
+      for (const [k, label] of Object.entries(DEFAULT_MAP_LABELS)) byKey.set(k, label);
+      for (const [k, info] of Object.entries(state.explorerMapsData)) {
+        if (info?.name) byKey.set(k, info.name);
+      }
+      const items = Array.from(byKey.entries()).sort((a, b) => a[1].localeCompare(b[1], 'ja'));
+      sel.innerHTML = items.map(([k, label]) => `<option value="${escapeHtml(k)}">${escapeHtml(label)}</option>`).join('');
+      if (byKey.has(state.explorerMapKey)) sel.value = state.explorerMapKey;
+    }
+
+    function normalizeLayerToken(str) {
+      return String(str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    }
+
+    function formatFloorLabel(rawName) {
+      const s = String(rawName || '').replace(/_/g, ' ').trim();
+      if (/^ground\s*level$/i.test(s) || /^main\s*level$/i.test(s) || /^level\s*0$/i.test(s)) return '1F / 地上';
+      if (/^first\s*floor$|^1st\s*floor$|^level\s*1$/i.test(s)) return '1F';
+      if (/^second\s*floor$|^2nd\s*floor$|^level\s*2$/i.test(s)) return '2F';
+      if (/^third\s*floor$|^3rd\s*floor$|^level\s*3$/i.test(s)) return '3F';
+      if (/^fourth\s*floor$|^4th\s*floor$|^level\s*4$/i.test(s)) return '4F';
+      if (/^fifth\s*floor$|^5th\s*floor$/i.test(s)) return '5F';
+      return s
+        .replace(/Ground Level/i, '1F / 地上')
+        .replace(/First Floor|1st Floor/i, '1F')
+        .replace(/Second Floor|2nd Floor/i, '2F')
+        .replace(/Third Floor|3rd Floor/i, '3F')
+        .replace(/Fourth Floor|4th Floor/i, '4F')
+        .replace(/Underground/i, '地下')
+        .replace(/Basement/i, '地下')
+        .replace(/Bunker/i, 'バンカー')
+        .replace(/Roof/i, '屋上');
+    }
+
+    function extractHeightRangeFromLayer(layerObj) {
+      if (!layerObj || !Array.isArray(layerObj.extents) || layerObj.extents.length === 0) return null;
+      let minH = Infinity, maxH = -Infinity;
+      for (const ext of layerObj.extents) {
+        if (Array.isArray(ext?.height) && ext.height.length >= 2) {
+          minH = Math.min(minH, Number(ext.height[0]));
+          maxH = Math.max(maxH, Number(ext.height[1]));
+        }
+      }
+      return (Number.isFinite(minH) && Number.isFinite(maxH)) ? [minH, maxH] : null;
+    }
+
+    function buildFloorsFromVariantMeta(variant) {
+      const layers = Array.isArray(variant?.layers) ? variant.layers : [];
+      if (layers.length === 0) return [];
+      return layers.map((l, idx) => {
+        const rawId = l.svgLayer || l.name || `layer-${idx}`;
+        return {
+          id: rawId,
+          name: l.name || rawId,
+          svgLayer: l.svgLayer || l.name || '',
+          label: formatFloorLabel(l.name || rawId),
+          heightRange: extractHeightRangeFromLayer(l),
+          svgNodes: []
+        };
+      });
+    }
+
+    function getActiveExplorerVariant(mapKey) {
+      const cfg = state.mapsConfig[mapKey];
+      if (!cfg) return null;
+      const variants = Array.isArray(cfg.variants) && cfg.variants.length > 0 ? cfg.variants : [cfg];
+      const match = variants.find(v => v.id === state.explorerVariantId);
+      if (match) return match;
+      // Default to 2D SVG map (!isTile) rather than Satellite
+      const preferred = variants.find(v => !v.isTile) || variants[0];
+      state.explorerVariantId = preferred.id || 'default-svg';
+      return preferred;
+    }
+
+    function fitExplorerMapToFull(animate = false) {
+      if (!explorerLeafletMap || !explorerMapBounds) return;
+      const doFit = () => {
+        if (!explorerLeafletMap || !explorerMapBounds) return;
+        explorerLeafletMap.invalidateSize(false);
+        explorerLeafletMap.fitBounds(explorerMapBounds, { padding: [24, 24], animate: !!animate });
+      };
+      if (animate) {
+        doFit();
+      } else {
+        requestAnimationFrame(() => requestAnimationFrame(doFit));
+      }
+    }
+
+    function applyExplorerSvgFloor() {
+      if (!explorerSvgElement) return;
+      const floors = state.explorerAvailableFloors || [];
+      const allFloorNodes = new Set();
+      for (const fl of floors) {
+        if (Array.isArray(fl.svgNodes)) {
+          for (const n of fl.svgNodes) allFloorNodes.add(n);
+        }
+      }
+      if (allFloorNodes.size <= 1) return;
+
+      const selectedFloor = floors.find(f => f.id === state.explorerFloor);
+      const selectedNodes = new Set(selectedFloor?.svgNodes || []);
+
+      for (const fl of floors) {
+        const isBase = /ground|base|main|level_?0|terrain|1f/i.test(`${fl.id} ${fl.name || ''}`);
+        for (const g of (fl.svgNodes || [])) {
+          if (state.explorerFloor === 'all') {
+            g.style.opacity = '1';
+            g.style.display = '';
+          } else if (selectedNodes.has(g)) {
+            g.style.display = '';
+            g.style.opacity = '1';
+          } else {
+            g.style.display = '';
+            g.style.opacity = isBase ? '0.28' : '0.07';
+          }
+        }
+      }
+    }
+
+    function renderExplorerVariantAndFloorControls(mapKey, variant) {
+      const varGroup = document.getElementById('explorerVariantGroup');
+      const floorGroup = document.getElementById('explorerFloorGroup');
+      const cfg = state.mapsConfig[mapKey];
+      const variants = (cfg && Array.isArray(cfg.variants)) ? cfg.variants : [];
+
+      if (varGroup) {
+        if (variants.length > 1) {
+          varGroup.classList.remove('hidden');
+          varGroup.innerHTML = variants.map(v => {
+            const active = variant && v.id === variant.id;
+            return `<button type="button" data-explorer-variant="${escapeHtml(v.id)}" class="px-2 py-1 rounded font-semibold transition-colors ${
+              active ? 'bg-eft-gold text-gray-950' : 'text-gray-300 hover:text-white hover:bg-eft-card'
+            }">${escapeHtml(v.label)}</button>`;
+          }).join('');
+        } else {
+          varGroup.classList.add('hidden');
+          varGroup.innerHTML = '';
+        }
+      }
+
+      if (floorGroup) {
+        const floors = state.explorerAvailableFloors || [];
+        if (floors.length > 1) {
+          floorGroup.classList.remove('hidden');
+          floorGroup.innerHTML = [
+            `<button type="button" data-explorer-floor="all" class="px-2 py-1 rounded font-semibold transition-colors ${
+              state.explorerFloor === 'all' ? 'bg-blue-500 text-white' : 'text-gray-300 hover:text-white hover:bg-eft-card'
+            }">全階層</button>`,
+            ...floors.map(fl => {
+              const active = state.explorerFloor === fl.id;
+              return `<button type="button" data-explorer-floor="${escapeHtml(fl.id)}" class="px-2 py-1 rounded font-semibold transition-colors ${
+                active ? 'bg-blue-500 text-white' : 'text-gray-300 hover:text-white hover:bg-eft-card'
+              }">${escapeHtml(fl.label)}</button>`;
+            })
+          ].join('');
+        } else {
+          floorGroup.classList.add('hidden');
+          floorGroup.innerHTML = '';
+        }
+      }
+    }
+
+    async function loadInteractiveSvgLayer(svgUrl, svgLeafletBounds, expectedKey, variant) {
+      try {
+        const res = await fetch(svgUrl);
+        if (!res.ok) throw new Error('SVG fetch failed');
+        const svgText = await res.text();
+        if (explorerCurrentKey !== expectedKey || !explorerLeafletMap) return;
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(svgText, 'image/svg+xml');
+        const svgEl = doc.documentElement;
+        if (!svgEl || svgEl.tagName.toLowerCase() !== 'svg') throw new Error('Invalid SVG');
+
+        // Ensure viewBox & preserveAspectRatio="none" so Leaflet svgOverlay scales cleanly without clipping
+        if (!svgEl.getAttribute('viewBox')) {
+          const w = parseFloat(svgEl.getAttribute('width'));
+          const h = parseFloat(svgEl.getAttribute('height'));
+          if (w > 0 && h > 0) svgEl.setAttribute('viewBox', `0 0 ${w} ${h}`);
+        }
+        svgEl.removeAttribute('width');
+        svgEl.removeAttribute('height');
+        svgEl.setAttribute('preserveAspectRatio', 'none');
+
+        explorerSvgElement = svgEl;
+        L.svgOverlay(svgEl, svgLeafletBounds, { opacity: 0.96, interactive: false }).addTo(explorerLeafletMap);
+
+        // Collect all candidate <g> nodes carrying id or data-layer anywhere in the SVG
+        const allNamedG = Array.from(svgEl.querySelectorAll('g[id], g[data-layer]'));
+        const metaFloors = buildFloorsFromVariantMeta(variant);
+
+        if (metaFloors.length > 0) {
+          for (const fl of metaFloors) {
+            const targetTokens = new Set([normalizeLayerToken(fl.svgLayer), normalizeLayerToken(fl.name), normalizeLayerToken(fl.id)].filter(Boolean));
+            fl.svgNodes = allNamedG.filter(g => {
+              const gId = normalizeLayerToken(g.getAttribute('id'));
+              const gLayer = normalizeLayerToken(g.getAttribute('data-layer'));
+              return (gId && targetTokens.has(gId)) || (gLayer && targetTokens.has(gLayer));
+            });
+          }
+          state.explorerAvailableFloors = metaFloors;
+        } else {
+          // Fallback: inspect SVG <g> hierarchy directly (unwrap single root <g> if present)
+          let candidates = Array.from(svgEl.children).filter(el => el.tagName && el.tagName.toLowerCase() === 'g');
+          if (candidates.length === 1) {
+            const inner = Array.from(candidates[0].children).filter(el => el.tagName && el.tagName.toLowerCase() === 'g');
+            if (inner.length > 1) candidates = inner;
+          }
+          const named = candidates.filter(g => {
+            const name = g.getAttribute('data-layer') || g.getAttribute('id') || '';
+            return name && !/^(defs|clip|mask|bg|background|grid|legend|watermark)$/i.test(name);
+          });
+          state.explorerAvailableFloors = named.map(g => {
+            const rawId = g.getAttribute('data-layer') || g.getAttribute('id');
+            return {
+              id: rawId,
+              name: rawId,
+              svgLayer: rawId,
+              label: formatFloorLabel(rawId),
+              heightRange: null,
+              svgNodes: [g]
+            };
+          });
+        }
+
+        applyExplorerSvgFloor();
+        renderExplorerVariantAndFloorControls(state.explorerMapKey, variant);
+        fitExplorerMapToFull(false);
+      } catch {
+        // Fallback to standard imageOverlay if inline SVG parsing fails
+        if (explorerCurrentKey === expectedKey && explorerLeafletMap) {
+          L.imageOverlay(svgUrl, svgLeafletBounds, { opacity: 0.94 }).addTo(explorerLeafletMap);
+          fitExplorerMapToFull(false);
+        }
+      }
+    }
+
+    function ensureExplorerLeafletMap(mapKey, variant) {
+      const container = document.getElementById('explorerLeafletMap');
+      if (!container || typeof L === 'undefined') return null;
+
+      const compositeKey = `${mapKey}::${variant ? variant.id : 'nocfg'}`;
+      if (explorerLeafletMap && explorerCurrentKey === compositeKey) return explorerLeafletMap;
+
+      if (explorerLeafletMap) {
+        explorerLeafletMap.remove();
+        explorerLeafletMap = null;
+      }
+      explorerSvgElement = null;
+      state.explorerAvailableFloors = buildFloorsFromVariantMeta(variant);
+      state.explorerFloor = 'all';
+      explorerCurrentKey = compositeKey;
+
+      const crs = buildCrsForMap(variant);
+      const overlayBounds = getLeafletBoundsFromConfig(variant);
+      explorerMapBounds = getFitLeafletBoundsFromConfig(variant);
+      explorerCanvasRenderer = L.canvas({ padding: 0.5 });
+
+      explorerLeafletMap = L.map(container, {
+        crs,
+        minZoom: -5,
+        maxZoom: Math.max(variant?.maxZoom ?? 6, 6),
+        zoomSnap: 0.1,
+        zoomDelta: 0.5,
+        attributionControl: false
+      });
+
+      if (variant?.isTile && variant.tilePath) {
+        // Satellite / tile-based map (exact Tarkov.dev tileLayer; allow zooming out to fit full map)
+        L.tileLayer(variant.tilePath, {
+          bounds: overlayBounds,
+          minNativeZoom: Math.max(0, variant.minZoom ?? 1),
+          minZoom: -5,
+          maxNativeZoom: variant.maxZoom ?? 4,
+          maxZoom: Math.max(variant.maxZoom ?? 4, 6),
+          noWrap: true,
+          tileSize: 256
+        }).addTo(explorerLeafletMap);
+      } else {
+        const svgFile = SVG_MAP_FILES[mapKey];
+        const svgUrl = variant?.svgUrl || (svgFile ? `${SVG_MAP_BASE}/${svgFile}` : '');
+        if (svgUrl) {
+          loadInteractiveSvgLayer(svgUrl, overlayBounds, compositeKey, variant);
+        }
+      }
+
+      explorerLayerGroup = L.layerGroup().addTo(explorerLeafletMap);
+
+      explorerLeafletMap.on('mousemove', (ev) => {
+        const el = document.getElementById('explorerCoordReadout');
+        if (!el || !ev?.latlng) return;
+        const rot = -(variant?.coordinateRotation || 0);
+        const rad = (rot * Math.PI) / 180;
+        const rx = ev.latlng.lng;
+        const rz = ev.latlng.lat;
+        const wx = rx * Math.cos(rad) - rz * Math.sin(rad);
+        const wz = rx * Math.sin(rad) + rz * Math.cos(rad);
+        el.textContent = `X: ${wx.toFixed(1)}   Z: ${wz.toFixed(1)}`;
+      });
+
+      fitExplorerMapToFull(false);
+
+      if (typeof ResizeObserver !== 'undefined') {
+        if (explorerResizeObserver) explorerResizeObserver.disconnect();
+        explorerResizeObserver = new ResizeObserver(() => {
+          if (!explorerLeafletMap) return;
+          const rect = container.getBoundingClientRect();
+          if (rect.width > 0 && rect.height > 0) explorerLeafletMap.invalidateSize(false);
+        });
+        explorerResizeObserver.observe(container);
+      }
+      return explorerLeafletMap;
+    }
+
+    function getExplorerLayerCounts(mapKey, mapData) {
+      const counts = {};
+      for (const g of EXPLORER_LAYER_GROUPS) for (const it of g.items) counts[it.key] = 0;
+
+      // Active tasks on this map
+      for (const t of state.tasks) {
+        if (getTaskStatus(t.id) !== 'active') continue;
+        if (!getTaskMaps(t).some(m => m.normalizedName === mapKey)) continue;
+        if (taskHasCoordinates(t)) counts.activeTasks++;
+      }
+
+      if (!mapData) return counts;
+      for (const ex of mapData.extracts) {
+        if (ex.faction === 'scav') counts.extractScav++;
+        else if (ex.faction === 'shared') counts.extractShared++;
+        else counts.extractPmc++;
+      }
+      counts.transits = mapData.transits.length;
+      counts.spawns = mapData.spawns.length;
+      counts.locks = mapData.locks.length;
+      counts.switches = mapData.switches.length;
+      counts.hazards = mapData.hazards.length;
+      for (const c of mapData.containers) {
+        if (c.category in counts) counts[c.category]++;
+        else counts.lootOther++;
+      }
+      return counts;
+    }
+
+    function renderExplorerLayersPanel(counts) {
+      const container = document.getElementById('explorerLayersContainer');
+      if (!container) return;
+      container.innerHTML = EXPLORER_LAYER_GROUPS.map(group => `
+        <div class="space-y-1.5">
+          <h3 class="text-[11px] font-bold uppercase tracking-wider text-gray-400">${escapeHtml(group.title)}</h3>
+          <div class="space-y-1">
+            ${group.items.map(it => {
+              const checked = !!state.explorerLayers[it.key];
+              const cnt = counts[it.key] || 0;
+              return `
+                <label class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg border cursor-pointer select-none transition-colors ${
+                  checked ? 'bg-eft-card border-eft-gold/40 text-gray-100' : 'bg-eft-bg/60 border-eft-border/70 text-gray-400 hover:text-gray-200'
+                }">
+                  <span class="flex items-center gap-2 min-w-0">
+                    <input type="checkbox" data-explorer-layer="${escapeHtml(it.key)}" ${checked ? 'checked' : ''} class="accent-[#c8a258] w-3.5 h-3.5 shrink-0" />
+                    <span class="w-5 h-5 rounded flex items-center justify-center shrink-0 text-gray-950" style="background:${it.color}">${EXPLORER_ICON_SVGS[it.key] ? `<span class="w-3 h-3 block">${EXPLORER_ICON_SVGS[it.key]}</span>` : '<span class="w-2 h-2 rounded-full bg-gray-950"></span>'}</span>
+                    <span class="text-xs truncate">${escapeHtml(it.label)}</span>
+                  </span>
+                  <span class="text-[10px] px-1.5 py-0.2 rounded bg-eft-bg border border-eft-border text-gray-400 shrink-0">${cnt}</span>
+                </label>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderMapExplorer() {
+      populateExplorerMapSelect();
+      const mapKey = state.explorerMapKey || 'woods';
+      const mapData = state.explorerMapsData[mapKey] || null;
+      const cfg = getActiveExplorerVariant(mapKey);
+      const counts = getExplorerLayerCounts(mapKey, mapData);
+      renderExplorerLayersPanel(counts);
+
+      const metaEl = document.getElementById('explorerMapMeta');
+      const statusEl = document.getElementById('explorerMapStatusText');
+      const wikiEl = document.getElementById('explorerWikiMapLink');
+      const mapName = mapData?.name || DEFAULT_MAP_LABELS[mapKey] || mapKey;
+      if (wikiEl) wikiEl.href = getMapWikiUrl(DEFAULT_MAP_LABELS[mapKey] || mapName);
+      if (metaEl) {
+        const dur = mapData?.raidDuration ? `${mapData.raidDuration}分` : '--';
+        const ply = mapData?.players || '--';
+        metaEl.firstElementChild.textContent = `レイド時間: ${dur} / 人数: ${ply}`;
+      }
+      if (statusEl) {
+        statusEl.textContent = state.explorerMapsLive ? `${mapName}` : `${mapName} (待機中)`;
+      }
+
+      const map = ensureExplorerLeafletMap(mapKey, cfg);
+      renderExplorerVariantAndFloorControls(mapKey, cfg);
+      if (!map || !explorerLayerGroup) return;
+      explorerLayerGroup.clearLayers();
+
+      let drawnPins = 0;
+
+      // 1. Active tasks on this map
+      if (state.explorerLayers.activeTasks) {
+        for (const t of state.tasks) {
+          if (getTaskStatus(t.id) !== 'active') continue;
+          if (!getTaskMaps(t).some(m => m.normalizedName === mapKey)) continue;
+          const g = extractTaskGeometry(t);
+          for (const poly of g.polygons) {
+            if (poly.mapKey && poly.mapKey !== mapKey) continue;
+            const lls = poly.outline.map(p => worldToLatLng(p, cfg));
+            L.polygon(lls, { color: '#3b82f6', weight: 2, fillColor: '#3b82f6', fillOpacity: 0.25 })
+              .bindPopup(`<strong>[進行中タスク] ${escapeHtml(t.name)}</strong><br/>${escapeHtml(poly.description)}`)
+              .addTo(explorerLayerGroup);
+            drawnPins++;
+          }
+          for (const pt of g.points) {
+            if (pt.mapKey && pt.mapKey !== mapKey) continue;
+            const ll = worldToLatLng(pt.position, cfg);
+            const icon = L.divIcon({ className: '', html: `<div class="eft-pin-active">${pt.objNum}</div>`, iconSize: [20, 20], iconAnchor: [10, 10] });
+            L.marker(ll, { icon })
+              .bindPopup(`<strong>[進行中タスク] ${escapeHtml(t.name)}</strong><br/>${escapeHtml(pt.description)}<div style="margin-top:6px;display:flex;gap:10px"><a href="${escapeHtml(getWikiUrl(t))}" target="_blank" rel="noopener noreferrer" style="color:#f59e0b;text-decoration:underline">海外Wiki ↗</a><a href="${escapeHtml(getJpWikiUrl(t))}" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:underline">日本Wiki ↗</a></div>`)
+              .addTo(explorerLayerGroup);
+            drawnPins++;
+          }
+        }
+      }
+
+      if (mapData) {
+        // 2. Extracts (with clear Tarkov.dev-style name tags)
+        for (const ex of mapData.extracts) {
+          const isScav = ex.faction === 'scav';
+          const isShared = ex.faction === 'shared';
+          if (isScav && !state.explorerLayers.extractScav) continue;
+          if (isShared && !state.explorerLayers.extractShared) continue;
+          if (!isScav && !isShared && !state.explorerLayers.extractPmc) continue;
+
+          const cls = isScav ? 'eft-extract-scav' : (isShared ? 'eft-extract-shared' : 'eft-extract-pmc');
+          const tag = isScav ? 'Scav' : (isShared ? 'Co-op' : 'PMC');
+          const ll = worldToLatLng(ex.position, cfg);
+          const icon = L.divIcon({
+            className: '',
+            html: `<div class="eft-extract-label ${cls}">${escapeHtml(ex.name)}</div>`,
+            iconSize: null,
+            iconAnchor: [0, 10]
+          });
+          L.marker(ll, { icon })
+            .bindPopup(`<strong>[${tag} 脱出] ${escapeHtml(ex.name)}</strong><br/><span style="color:#9ca3af;font-size:11px">X:${ex.position.x.toFixed(1)}, Y:${(ex.position.y ?? 0).toFixed(1)}, Z:${ex.position.z.toFixed(1)}</span>`)
+            .addTo(explorerLayerGroup);
+          drawnPins++;
+        }
+
+        // 3. Transits
+        if (state.explorerLayers.transits) {
+          for (const tr of mapData.transits) {
+            const ll = worldToLatLng(tr.position, cfg);
+            const icon = L.divIcon({
+              className: '',
+              html: `<div class="eft-extract-label eft-extract-transit">⇄ ${escapeHtml(tr.name)}</div>`,
+              iconSize: null,
+              iconAnchor: [0, 10]
+            });
+            L.marker(ll, { icon }).bindPopup(`<strong>[トランジット]</strong><br/>${escapeHtml(tr.name)}`).addTo(explorerLayerGroup);
+            drawnPins++;
+          }
+        }
+
+        // 4. Hazards (polygons or markers)
+        if (state.explorerLayers.hazards) {
+          for (const hz of mapData.hazards) {
+            if (hz.outline.length >= 3) {
+              const lls = hz.outline.map(p => worldToLatLng(p, cfg));
+              L.polygon(lls, { color: '#ef4444', weight: 1.5, dashArray: '4 4', fillColor: '#ef4444', fillOpacity: 0.2 })
+                .bindPopup(`<strong>[危険地帯]</strong> ${escapeHtml(hz.name)}`)
+                .addTo(explorerLayerGroup);
+              drawnPins++;
+            } else if (hz.position) {
+              const ll = worldToLatLng(hz.position, cfg);
+              const hIcon = L.divIcon({
+                className: '',
+                html: `<div class="eft-map-icon" style="background:#ef4444;color:#fff">${EXPLORER_ICON_SVGS.hazards}</div>`,
+                iconSize: [20, 20],
+                iconAnchor: [10, 10]
+              });
+              L.marker(ll, { icon: hIcon })
+                .bindPopup(`<strong>[危険地帯]</strong> ${escapeHtml(hz.name)}`)
+                .addTo(explorerLayerGroup);
+              drawnPins++;
+            }
+          }
+        }
+
+        const activeFloorObj = state.explorerFloor !== 'all'
+          ? (state.explorerAvailableFloors || []).find(f => f.id === state.explorerFloor)
+          : null;
+        const getFloorOpacity = (pos) => {
+          if (!activeFloorObj || !Array.isArray(activeFloorObj.heightRange) || typeof pos?.y !== 'number') return 1;
+          const [minH, maxH] = activeFloorObj.heightRange;
+          return (pos.y >= minH && pos.y <= maxH) ? 1 : 0.22;
+        };
+        const makeIconMarker = (ll, key, bgColor, pos) => {
+          const svg = EXPLORER_ICON_SVGS[key] || EXPLORER_ICON_SVGS.lootOther;
+          const op = getFloorOpacity(pos);
+          const icon = L.divIcon({
+            className: '',
+            html: `<div class="eft-map-icon" style="background:${bgColor};opacity:${op}">${svg}</div>`,
+            iconSize: [20, 20],
+            iconAnchor: [10, 10]
+          });
+          return L.marker(ll, { icon });
+        };
+
+        // 5. Locks, Switches, Spawns with crisp SVG icons
+        if (state.explorerLayers.locks) {
+          for (const lk of mapData.locks) {
+            const ll = worldToLatLng(lk.position, cfg);
+            makeIconMarker(ll, 'locks', '#fde047', lk.position)
+              .bindPopup(`<strong>[鍵扉]</strong> ${escapeHtml(lk.keyName || lk.lockType)}${lk.needsPower ? '（要電源）' : ''}`)
+              .addTo(explorerLayerGroup);
+            drawnPins++;
+          }
+        }
+
+        if (state.explorerLayers.switches) {
+          for (const sw of mapData.switches) {
+            const ll = worldToLatLng(sw.position, cfg);
+            makeIconMarker(ll, 'switches', '#4ade80', sw.position)
+              .bindPopup(`<strong>[スイッチ]</strong> ${escapeHtml(sw.name)}`)
+              .addTo(explorerLayerGroup);
+            drawnPins++;
+          }
+        }
+
+        if (state.explorerLayers.spawns) {
+          for (const sp of mapData.spawns) {
+            const ll = worldToLatLng(sp.position, cfg);
+            const label = [...sp.sides, ...sp.categories].join(', ') || 'Spawn';
+            makeIconMarker(ll, 'spawns', '#f43f5e', sp.position)
+              .bindPopup(`<strong>[スポーン]</strong> ${escapeHtml(label)}`)
+              .addTo(explorerLayerGroup);
+            drawnPins++;
+          }
+        }
+
+        // 6. Loot Containers with category-specific SVG icons
+        const catColorMap = {};
+        for (const g of EXPLORER_LAYER_GROUPS) for (const it of g.items) catColorMap[it.key] = it.color;
+
+        for (const c of mapData.containers) {
+          if (!state.explorerLayers[c.category]) continue;
+          const ll = worldToLatLng(c.position, cfg);
+          const col = catColorMap[c.category] || '#9ca3af';
+          makeIconMarker(ll, c.category, col, c.position)
+            .bindPopup(`<strong>${escapeHtml(c.name)}</strong><br/><span style="color:#9ca3af;font-size:11px">X:${c.position.x.toFixed(1)}, Y:${(c.position.y ?? 0).toFixed(1)}, Z:${c.position.z.toFixed(1)}</span>`)
+            .addTo(explorerLayerGroup);
+          drawnPins++;
+        }
+      }
+
+      const pinCntEl = document.getElementById('explorerVisiblePinCount');
+      if (pinCntEl) pinCntEl.textContent = `${drawnPins} ピン表示中`;
+
+      setTimeout(() => {
+        if (explorerLeafletMap) explorerLeafletMap.invalidateSize(false);
+      }, 60);
+    }
+
     function setMainTab(tab) {
       state.mainTab = tab;
       const tasksWs = document.getElementById('tasksWorkspace');
       const itemsWs = document.getElementById('itemsWorkspace');
+      const mapWs = document.getElementById('mapExplorerWorkspace');
       const mobileBar = document.getElementById('mobileTasksTabBar');
       const btnTasks = document.getElementById('mainTabTasksBtn');
       const btnItems = document.getElementById('mainTabItemsBtn');
+      const btnMap = document.getElementById('mainTabMapBtn');
+
+      const activeCls = 'inline-flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-bold transition-colors bg-eft-gold text-gray-950 shadow-sm';
+      const inactiveCls = 'inline-flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-bold transition-colors text-gray-300 hover:text-white hover:bg-eft-card';
+
+      tasksWs.classList.toggle('hidden', tab !== 'tasks');
+      if (mobileBar) mobileBar.classList.toggle('hidden', tab !== 'tasks');
+
+      itemsWs.classList.toggle('hidden', tab !== 'items');
+      itemsWs.classList.toggle('flex', tab === 'items');
+
+      mapWs.classList.toggle('hidden', tab !== 'map');
+      mapWs.classList.toggle('flex', tab === 'map');
+
+      btnTasks.className = tab === 'tasks' ? activeCls : inactiveCls;
+      btnItems.className = tab === 'items' ? activeCls : inactiveCls;
+      btnMap.className = tab === 'map' ? activeCls : inactiveCls;
 
       if (tab === 'items') {
-        tasksWs.classList.add('hidden');
-        if (mobileBar) mobileBar.classList.add('hidden');
-        itemsWs.classList.remove('hidden');
-        itemsWs.classList.add('flex');
-        btnTasks.className = 'inline-flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-bold transition-colors text-gray-300 hover:text-white hover:bg-eft-card';
-        btnItems.className = 'inline-flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-bold transition-colors bg-eft-gold text-gray-950 shadow-sm';
         renderItemsView();
+      } else if (tab === 'map') {
+        renderMapExplorer();
+        fitExplorerMapToFull(false);
       } else {
-        itemsWs.classList.add('hidden');
-        itemsWs.classList.remove('flex');
-        tasksWs.classList.remove('hidden');
-        if (mobileBar) mobileBar.classList.remove('hidden');
-        btnTasks.className = 'inline-flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-bold transition-colors bg-eft-gold text-gray-950 shadow-sm';
-        btnItems.className = 'inline-flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-bold transition-colors text-gray-300 hover:text-white hover:bg-eft-card';
         setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(false); }, 60);
       }
     }
@@ -2722,6 +3742,7 @@
       renderTaskList();
       renderTaskDetail();
       if (state.mainTab === 'items') renderItemsView();
+      if (state.mainTab === 'map') renderMapExplorer();
     }
 
     function copyTextSafe(text) {
@@ -2832,15 +3853,70 @@
         }
       });
 
-      document.getElementById('modePvpBtn').addEventListener('click', () => { if (state.gameMode !== 'regular') { state.gameMode = 'regular'; saveState(); syncFilterVisuals(); fetchTasksFromApi(false); fetchHideoutFromApi(); } });
-      document.getElementById('modePveBtn').addEventListener('click', () => { if (state.gameMode !== 'pve') { state.gameMode = 'pve'; saveState(); syncFilterVisuals(); fetchTasksFromApi(false); fetchHideoutFromApi(); } });
-      document.getElementById('langJaBtn').addEventListener('click', () => { if (state.lang !== 'ja') { state.lang = 'ja'; saveState(); syncFilterVisuals(); fetchTasksFromApi(false); fetchHideoutFromApi(); } });
-      document.getElementById('langEnBtn').addEventListener('click', () => { if (state.lang !== 'en') { state.lang = 'en'; saveState(); syncFilterVisuals(); fetchTasksFromApi(false); fetchHideoutFromApi(); } });
-      document.getElementById('reloadApiBtn').addEventListener('click', () => fetchTasksFromApi(true), fetchHideoutFromApi());
-      document.getElementById('retryBannerBtn').addEventListener('click', () => fetchTasksFromApi(true), fetchHideoutFromApi());
+      document.getElementById('modePvpBtn').addEventListener('click', () => { if (state.gameMode !== 'regular') { state.gameMode = 'regular'; saveState(); syncFilterVisuals(); fetchTasksFromApi(false); fetchHideoutFromApi(); fetchMapDetailsFromApi(); } });
+      document.getElementById('modePveBtn').addEventListener('click', () => { if (state.gameMode !== 'pve') { state.gameMode = 'pve'; saveState(); syncFilterVisuals(); fetchTasksFromApi(false); fetchHideoutFromApi(); fetchMapDetailsFromApi(); } });
+      document.getElementById('langJaBtn').addEventListener('click', () => { if (state.lang !== 'ja') { state.lang = 'ja'; saveState(); syncFilterVisuals(); fetchTasksFromApi(false); fetchHideoutFromApi(); fetchMapDetailsFromApi(); } });
+      document.getElementById('langEnBtn').addEventListener('click', () => { if (state.lang !== 'en') { state.lang = 'en'; saveState(); syncFilterVisuals(); fetchTasksFromApi(false); fetchHideoutFromApi(); fetchMapDetailsFromApi(); } });
+      document.getElementById('reloadApiBtn').addEventListener('click', () => { fetchTasksFromApi(true); fetchHideoutFromApi(); fetchMapDetailsFromApi(); });
+      document.getElementById('retryBannerBtn').addEventListener('click', () => { fetchTasksFromApi(true); fetchHideoutFromApi(); fetchMapDetailsFromApi(); });
       // Main tab switching (Tasks & Map vs Items Management)
       document.getElementById('mainTabTasksBtn').addEventListener('click', () => setMainTab('tasks'));
       document.getElementById('mainTabItemsBtn').addEventListener('click', () => setMainTab('items'));
+      document.getElementById('mainTabMapBtn').addEventListener('click', () => setMainTab('map'));
+
+      // Map Explorer listeners
+      document.getElementById('explorerVariantGroup').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-explorer-variant]');
+        if (!btn) return;
+        state.explorerVariantId = btn.getAttribute('data-explorer-variant');
+        renderMapExplorer();
+        fitExplorerMapToFull(false);
+      });
+      document.getElementById('explorerFloorGroup').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-explorer-floor]');
+        if (!btn) return;
+        state.explorerFloor = btn.getAttribute('data-explorer-floor');
+        applyExplorerSvgFloor();
+        renderMapExplorer();
+      });
+      document.getElementById('explorerMapSelect').addEventListener('change', (e) => {
+        state.explorerMapKey = e.target.value;
+        state.explorerVariantId = null;
+        state.explorerFloor = 'all';
+        renderMapExplorer();
+        fitExplorerMapToFull(false);
+      });
+      document.getElementById('explorerLayersContainer').addEventListener('change', (e) => {
+        const cb = e.target.closest('[data-explorer-layer]');
+        if (!cb) return;
+        state.explorerLayers[cb.getAttribute('data-explorer-layer')] = cb.checked;
+        renderMapExplorer();
+      });
+      document.getElementById('explorerPresetDefaultBtn').addEventListener('click', () => {
+        for (const k of Object.keys(state.explorerLayers)) state.explorerLayers[k] = false;
+        state.explorerLayers.activeTasks = true;
+        state.explorerLayers.extractPmc = true;
+        state.explorerLayers.extractShared = true;
+        state.explorerLayers.lootSafe = true;
+        state.explorerLayers.lootStash = true;
+        renderMapExplorer();
+      });
+      document.getElementById('explorerSelectAllBtn').addEventListener('click', () => {
+        for (const k of Object.keys(state.explorerLayers)) state.explorerLayers[k] = true;
+        renderMapExplorer();
+      });
+      document.getElementById('explorerClearAllBtn').addEventListener('click', () => {
+        for (const k of Object.keys(state.explorerLayers)) state.explorerLayers[k] = false;
+        renderMapExplorer();
+      });
+      document.getElementById('toggleExplorerSidebarBtn').addEventListener('click', () => {
+        state.explorerSidebarOpen = !state.explorerSidebarOpen;
+        document.getElementById('mapExplorerSidebar').classList.toggle('hidden', !state.explorerSidebarOpen);
+        setTimeout(() => { if (explorerLeafletMap) explorerLeafletMap.invalidateSize(false); }, 60);
+      });
+      document.getElementById('explorerFitAllBtn').addEventListener('click', () => {
+        fitExplorerMapToFull(true);
+      });
 
       // Items sub-tabs & filters
       document.querySelectorAll('#itemsSubTabGroup .item-subtab').forEach(btn => {
@@ -3014,6 +4090,7 @@
       await loadMapsConfig();
       await fetchTasksFromApi(false);
       fetchHideoutFromApi();
+      fetchMapDetailsFromApi();
     });
   </script>
 </body>
