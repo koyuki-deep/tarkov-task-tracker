@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Tarkov Task Tracker — マップ位置表示 試作版</title>
+  <title>Tarkov Task Tracker — タルコフ タスク＆アイテム管理</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -118,30 +118,30 @@
 <body class="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-eft-bg text-gray-200 antialiased">
 
   <!-- Top Header -->
-  <header class="shrink-0 bg-eft-panel border-b border-eft-border px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 flex-wrap">
-    <div class="flex items-center gap-2.5 min-w-0">
-      <div class="w-8 h-8 rounded-lg bg-eft-gold/15 border border-eft-gold/40 flex items-center justify-center shrink-0">
-        <i data-lucide="crosshair" class="w-4 h-4 text-eft-gold"></i>
-      </div>
-      <div class="min-w-0">
-        <div class="flex items-center gap-2 flex-wrap">
-          <h1 class="text-sm sm:text-base font-bold tracking-wide text-gray-100 truncate">TARKOV TASK TRACKER</h1>
-          <div class="inline-flex rounded-lg bg-eft-bg border border-eft-border p-0.5 text-xs ml-1" role="tablist" aria-label="メイン画面切替">
-            <button id="mainTabTasksBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold transition-colors bg-eft-gold text-gray-950">
-              <i data-lucide="list-checks" class="w-3.5 h-3.5"></i>
-              <span>タスク・マップ</span>
-            </button>
-            <button id="mainTabItemsBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold transition-colors text-gray-400 hover:text-gray-200">
-              <i data-lucide="package" class="w-3.5 h-3.5"></i>
-              <span>アイテム管理</span>
-            </button>
-          </div>
-          <span id="apiStatusBadge" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap">
-            <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
-            API取得中...
-          </span>
+  <header class="shrink-0 bg-eft-panel border-b border-eft-border px-3 sm:px-5 py-3 flex items-center justify-between gap-3 flex-wrap">
+    <div class="flex items-center gap-3 min-w-0 flex-wrap">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-lg bg-eft-gold/15 border border-eft-gold/40 flex items-center justify-center shrink-0">
+          <i data-lucide="crosshair" class="w-5 h-5 text-eft-gold"></i>
         </div>
+        <h1 class="text-base sm:text-lg font-bold tracking-wide text-gray-100 whitespace-nowrap">TARKOV TASK TRACKER</h1>
       </div>
+
+      <div class="inline-flex rounded-xl bg-eft-bg border border-eft-border p-1 gap-1" role="tablist" aria-label="メイン画面切替">
+        <button id="mainTabTasksBtn" type="button" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-bold transition-colors bg-eft-gold text-gray-950 shadow-sm">
+          <i data-lucide="list-checks" class="w-4 h-4"></i>
+          <span>タスク・マップ</span>
+        </button>
+        <button id="mainTabItemsBtn" type="button" class="inline-flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-bold transition-colors text-gray-300 hover:text-white hover:bg-eft-card">
+          <i data-lucide="package" class="w-4 h-4"></i>
+          <span>アイテム管理</span>
+        </button>
+      </div>
+
+      <span id="apiStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30 whitespace-nowrap">
+        <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+        API取得中...
+      </span>
     </div>
 
     <!-- Header Controls -->
@@ -409,12 +409,34 @@
           <span>FIR (レイド品) のみ</span>
         </label>
 
+        <label id="hideoutMaxLevelWrap" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-eft-bg border border-eft-border text-xs text-gray-300 cursor-pointer select-none hover:border-eft-gold/60">
+          <input id="hideoutShowToMaxToggle" type="checkbox" class="accent-[#c8a258]" />
+          <span>最大レベルまで表示</span>
+        </label>
+
         <select id="hideoutStationFilter" class="hidden px-2.5 py-1.5 rounded-lg bg-eft-bg border border-eft-border text-xs text-gray-200 focus:outline-none focus:border-eft-gold">
           <option value="all">全設備</option>
         </select>
 
         <span id="itemsSubNotice" class="text-[11px] text-gray-400 ml-auto"></span>
       </div>
+    </div>
+
+    <!-- Hideout Station Level Controls (shown only on Hideout sub-tab) -->
+    <div id="hideoutStationsPanel" class="hidden shrink-0 bg-eft-bg/90 border-b border-eft-border px-4 sm:px-6 py-3">
+      <div class="flex items-center justify-between gap-2 mb-2 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4 text-eft-gold"></i>
+          <span class="text-xs font-bold text-gray-200">ハイドアウト設備（チェックした設備の残り必要アイテムだけ下に表示）</span>
+          <span id="hideoutSelectedCountBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-eft-gold/15 border border-eft-gold/40 text-eft-gold font-semibold">0設備選択中</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="selectAllHideoutBtn" type="button" class="text-[11px] px-2 py-0.5 rounded bg-eft-card hover:bg-eft-hover border border-eft-border text-gray-300 hover:text-eft-gold">全選択</button>
+          <button id="clearAllHideoutBtn" type="button" class="text-[11px] px-2 py-0.5 rounded bg-eft-card hover:bg-eft-hover border border-eft-border text-gray-300 hover:text-amber-300">全解除</button>
+          <button id="toggleHideoutStationsBtn" type="button" class="text-[11px] px-2 py-0.5 rounded bg-eft-card hover:bg-eft-hover border border-eft-border text-gray-300">折りたたむ</button>
+        </div>
+      </div>
+      <div id="hideoutStationsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2 max-h-44 overflow-y-auto pr-1"></div>
     </div>
 
     <!-- Scrollable Items Content Grid -->
@@ -630,7 +652,13 @@
       collectorOwned: {},       // { [itemKey]: boolean }
       taskItemOwned: {},        // { [itemKey]: number }
       hideoutItemOwned: {},     // { [itemKey]: number }
-      hideoutData: [],          // parsed hideout station requirements (or prototype sample)
+      hideoutLevels: {},        // { [stationId]: number }
+      hideoutSelectedStations: {}, // { [stationId]: boolean }
+      hideoutSelectionInit: false,
+      hideoutStations: [],      // live parsed stations from json.tarkov.dev/{mode}/hideout
+      hideoutLive: false,
+      hideoutStationsCollapsed: false,
+      hideoutShowToMax: false,
       resetArmed: false,
     };
 
@@ -659,13 +687,55 @@
       { id: 'ti-carbat', name: 'Car battery', count: 4, fir: true, tasks: ['Car Repair'] }
     ];
 
-    const SAMPLE_HIDEOUT_ITEMS = [
-      { id: 'ho-bulb', name: 'Light bulb', count: 14, fir: true, stations: ['Illumination Lv.2', 'Illumination Lv.3'] },
-      { id: 'ho-bolts', name: 'Screw nuts / Bolts', count: 18, fir: true, stations: ['Workbench Lv.1', 'Workbench Lv.2', 'Lavatory Lv.2'] },
-      { id: 'ho-corrugated', name: 'Corrugated hose', count: 12, fir: true, stations: ['Lavatory Lv.2', 'Water Collector Lv.1', 'Nutrition Unit Lv.2'] },
-      { id: 'ho-meds', name: 'Pile of meds', count: 5, fir: true, stations: ['Medstation Lv.1', 'Medstation Lv.2'] },
-      { id: 'ho-cpu', name: 'PC CPU', count: 4, fir: true, stations: ['Bitcoin Farm Lv.1', 'Intelligence Center Lv.2'] },
-      { id: 'ho-ledx', name: 'LEDX Skin Transilluminator', count: 1, fir: true, stations: ['Medstation Lv.3'] }
+    const SAMPLE_HIDEOUT_STATIONS = [
+      {
+        id: 'st-illumination', name: 'Illumination', maxLevel: 3,
+        levels: [
+          { level: 1, itemRequirements: [{ itemId: 'bulb', name: 'Light bulb', count: 4, fir: false }] },
+          { level: 2, itemRequirements: [{ itemId: 'bulb', name: 'Light bulb', count: 14, fir: true }, { itemId: 'wires', name: 'Bundle of wires', count: 10, fir: true }] },
+          { level: 3, itemRequirements: [{ itemId: 'bulb', name: 'Light bulb', count: 12, fir: true }, { itemId: 'capacitors', name: 'Capacitors', count: 7, fir: true }] }
+        ]
+      },
+      {
+        id: 'st-medstation', name: 'Medstation', maxLevel: 3,
+        levels: [
+          { level: 1, itemRequirements: [{ itemId: 'meds', name: 'Pile of meds', count: 1, fir: false }, { itemId: 'syringe', name: 'Disposable syringe', count: 1, fir: false }] },
+          { level: 2, itemRequirements: [{ itemId: 'meds', name: 'Pile of meds', count: 4, fir: true }, { itemId: 'saline', name: 'NaCl Saline solution', count: 3, fir: true }] },
+          { level: 3, itemRequirements: [{ itemId: 'ledx', name: 'LEDX Skin Transilluminator', count: 1, fir: true }, { itemId: 'ophthalmoscope', name: 'Ophthalmoscope', count: 1, fir: true }] }
+        ]
+      },
+      {
+        id: 'st-workbench', name: 'Workbench', maxLevel: 3,
+        levels: [
+          { level: 1, itemRequirements: [{ itemId: 'bolts', name: 'Bolts', count: 2, fir: false }, { itemId: 'nuts', name: 'Screw nuts', count: 2, fir: false }] },
+          { level: 2, itemRequirements: [{ itemId: 'bolts', name: 'Bolts', count: 6, fir: true }, { itemId: 'toolset', name: 'Toolset', count: 3, fir: true }] },
+          { level: 3, itemRequirements: [{ itemId: 'pliers', name: 'Pliers Elite', count: 2, fir: true }, { itemId: 'therm', name: 'Thermite', count: 2, fir: true }] }
+        ]
+      },
+      {
+        id: 'st-lavatory', name: 'Lavatory', maxLevel: 3,
+        levels: [
+          { level: 1, itemRequirements: [{ itemId: 'tp', name: 'Toilet paper', count: 1, fir: false }, { itemId: 'toothpaste', name: 'Toothpaste', count: 1, fir: false }] },
+          { level: 2, itemRequirements: [{ itemId: 'hose', name: 'Corrugated hose', count: 3, fir: true }, { itemId: 'bolts', name: 'Bolts', count: 5, fir: true }] },
+          { level: 3, itemRequirements: [{ itemId: 'hose', name: 'Corrugated hose', count: 6, fir: true }, { itemId: 'pressure', name: 'Pressure gauge', count: 2, fir: true }] }
+        ]
+      },
+      {
+        id: 'st-water', name: 'Water Collector', maxLevel: 3,
+        levels: [
+          { level: 1, itemRequirements: [{ itemId: 'hose', name: 'Corrugated hose', count: 4, fir: true }, { itemId: 'bolts', name: 'Bolts', count: 5, fir: true }] },
+          { level: 2, itemRequirements: [{ itemId: 'toolset', name: 'Toolset', count: 2, fir: true }, { itemId: 'hose', name: 'Corrugated hose', count: 6, fir: true }] },
+          { level: 3, itemRequirements: [{ itemId: 'ratchet', name: 'Ratchet wrench', count: 1, fir: true }, { itemId: 'pliers', name: 'Pliers Elite', count: 2, fir: true }] }
+        ]
+      },
+      {
+        id: 'st-intel', name: 'Intelligence Center', maxLevel: 3,
+        levels: [
+          { level: 1, itemRequirements: [{ itemId: 'folder', name: 'Intelligence folder', count: 1, fir: true }] },
+          { level: 2, itemRequirements: [{ itemId: 'folder', name: 'Intelligence folder', count: 3, fir: true }, { itemId: 'flash', name: 'Secure Flash drive', count: 3, fir: true }] },
+          { level: 3, itemRequirements: [{ itemId: 'gpsa', name: 'Far-forward GPS Signal Amplifier Unit', count: 1, fir: true }] }
+        ]
+      }
     ];
 
     // Leaflet runtime references
@@ -692,6 +762,11 @@
           if (parsed.collectorOwned && typeof parsed.collectorOwned === 'object') state.collectorOwned = parsed.collectorOwned;
           if (parsed.taskItemOwned && typeof parsed.taskItemOwned === 'object') state.taskItemOwned = parsed.taskItemOwned;
           if (parsed.hideoutItemOwned && typeof parsed.hideoutItemOwned === 'object') state.hideoutItemOwned = parsed.hideoutItemOwned;
+          if (parsed.hideoutLevels && typeof parsed.hideoutLevels === 'object') state.hideoutLevels = parsed.hideoutLevels;
+          if (parsed.hideoutSelectedStations && typeof parsed.hideoutSelectedStations === 'object') {
+            state.hideoutSelectedStations = parsed.hideoutSelectedStations;
+            state.hideoutSelectionInit = true;
+          }
         }
       } catch (e) {}
     }
@@ -708,6 +783,8 @@
           collectorOwned: state.collectorOwned,
           taskItemOwned: state.taskItemOwned,
           hideoutItemOwned: state.hideoutItemOwned,
+          hideoutLevels: state.hideoutLevels,
+          hideoutSelectedStations: state.hideoutSelectedStations,
         }));
       } catch (e) {}
     }
@@ -2246,9 +2323,182 @@
       return { items: list, isSample: false };
     }
 
+    async function fetchHideoutFromApi() {
+      const mode = state.gameMode;
+      const lang = state.lang;
+      try {
+        const [hoRes, hoDictLang, hoDictEn, itemsDictLang, itemsDictEn] = await Promise.all([
+          fetchJsonOptional(`${JSON_API_BASE}/${mode}/hideout`),
+          fetchJsonOptional(`${JSON_API_BASE}/regular/hideout_${lang}`),
+          lang === 'en' ? Promise.resolve(null) : fetchJsonOptional(`${JSON_API_BASE}/regular/hideout_en`),
+          fetchJsonOptional(`${JSON_API_BASE}/regular/items_${lang}`),
+          lang === 'en' ? Promise.resolve(null) : fetchJsonOptional(`${JSON_API_BASE}/regular/items_en`)
+        ]);
+        if (!hoRes) return;
+        const { list: rawStations } = unwrapCollection(
+          hoRes,
+          ['HideoutStation', 'hideoutStations', 'hideout', 'stations'],
+          (o) => o && typeof o === 'object' && Array.isArray(o.levels)
+        );
+        const hDict = unwrapDict(hoDictLang);
+        const hDictEn = unwrapDict(hoDictEn);
+        const iDict = unwrapDict(itemsDictLang);
+        const iDictEn = unwrapDict(itemsDictEn);
+
+        const resolveItemLabel = (itemRef) => {
+          const id = typeof itemRef === 'string' ? itemRef : (itemRef?.id || '');
+          const rawName = typeof itemRef === 'object' ? (itemRef?.name || '') : '';
+          if (id) {
+            if (typeof iDict[`${id} Name`] === 'string') return iDict[`${id} Name`];
+            if (typeof iDict[id] === 'string') return iDict[id];
+            if (typeof iDictEn[`${id} Name`] === 'string') return iDictEn[`${id} Name`];
+            if (typeof iDictEn[id] === 'string') return iDictEn[id];
+          }
+          return resolveText(rawName, iDict, iDictEn, id) || id;
+        };
+
+        const stations = rawStations
+          .filter(s => s && typeof s === 'object' && Array.isArray(s.levels) && s.levels.length > 0)
+          .map(s => {
+            const name = resolveText(s.name, hDict, hDictEn, s.normalizedName) || s.id;
+            const levels = s.levels
+              .map(lv => {
+                const reqs = Array.isArray(lv.itemRequirements)
+                  ? lv.itemRequirements.map(r => {
+                      const itemId = typeof r.item === 'string' ? r.item : (r.item?.id || '');
+                      const count = Number(r.count || r.quantity || 1);
+                      const fir = Array.isArray(r.attributes)
+                        ? r.attributes.some(a => String(a?.name || '').toLowerCase() === 'foundinraid' && String(a?.value) === 'true')
+                        : Boolean(r.foundInRaid);
+                      return itemId ? {
+                        itemId,
+                        name: resolveItemLabel(r.item),
+                        count,
+                        fir,
+                        iconUrl: /^[0-9a-f]{24}$/i.test(itemId) ? `https://assets.tarkov.dev/${itemId}-icon.webp` : ''
+                      } : null;
+                    }).filter(Boolean)
+                  : [];
+                return { level: Number(lv.level || 1), itemRequirements: reqs };
+              })
+              .sort((a, b) => a.level - b.level);
+            const maxLevel = levels.reduce((mx, l) => Math.max(mx, l.level), 0);
+            return { id: s.id, name, maxLevel, levels };
+          })
+          .sort((a, b) => a.name.localeCompare(b.name, 'ja'));
+
+        if (stations.length > 0) {
+          state.hideoutStations = stations;
+          state.hideoutLive = true;
+          if (state.mainTab === 'items') renderItemsView();
+        }
+      } catch {}
+    }
+
+    function getActiveHideoutStations() {
+      return (state.hideoutLive && state.hideoutStations.length > 0)
+        ? state.hideoutStations
+        : SAMPLE_HIDEOUT_STATIONS;
+    }
+
+    function isHideoutStationChecked(stationId) {
+      if (!state.hideoutSelectionInit) return true; // Default all checked until user customizes
+      return !!state.hideoutSelectedStations[stationId];
+    }
+
+    function ensureHideoutSelectionSeeded() {
+      if (state.hideoutSelectionInit) return;
+      const stations = getActiveHideoutStations();
+      for (const st of stations) {
+        state.hideoutSelectedStations[st.id] = true;
+      }
+      state.hideoutSelectionInit = true;
+    }
+
     function getHideoutItems() {
-      // Prototype sample for layout preview; can be wired to json.tarkov.dev/{mode}/hideout next
-      return { items: SAMPLE_HIDEOUT_ITEMS, isSample: true };
+      const stations = getActiveHideoutStations();
+      const agg = new Map();
+      let selectedStationCount = 0;
+      for (const st of stations) {
+        if (!isHideoutStationChecked(st.id)) continue;
+        selectedStationCount++;
+        const curLv = Number(state.hideoutLevels[st.id] || 0);
+        for (const lv of st.levels) {
+          if (state.hideoutShowToMax) {
+            if (lv.level <= curLv) continue;
+          } else {
+            // Default: only the immediate next level (curLv + 1)
+            if (lv.level !== curLv + 1) continue;
+          }
+          for (const req of lv.itemRequirements) {
+            const key = `${req.itemId}::${req.fir ? 'fir' : 'any'}`;
+            const cur = agg.get(key) || {
+              id: key,
+              itemId: req.itemId,
+              name: req.name,
+              count: 0,
+              fir: Boolean(req.fir),
+              iconUrl: req.iconUrl || '',
+              stations: []
+            };
+            cur.count += Number(req.count || 1);
+            const tag = `${st.name} Lv.${lv.level}`;
+            if (!cur.stations.includes(tag)) cur.stations.push(tag);
+            agg.set(key, cur);
+          }
+        }
+      }
+      const list = Array.from(agg.values()).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ja'));
+      return { items: list, isSample: !state.hideoutLive, selectedStationCount };
+    }
+
+    function renderHideoutStationsBar() {
+      const panel = document.getElementById('hideoutStationsPanel');
+      const grid = document.getElementById('hideoutStationsGrid');
+      const toggleBtn = document.getElementById('toggleHideoutStationsBtn');
+      const countBadge = document.getElementById('hideoutSelectedCountBadge');
+      if (!panel || !grid) return;
+
+      const show = state.itemsSubTab === 'hideout';
+      panel.classList.toggle('hidden', !show);
+      if (!show) return;
+
+      const stations = getActiveHideoutStations();
+      const checkedCount = stations.filter(st => isHideoutStationChecked(st.id)).length;
+      if (countBadge) countBadge.textContent = `${checkedCount} / ${stations.length} 設備選択中`;
+
+      grid.classList.toggle('hidden', state.hideoutStationsCollapsed);
+      if (toggleBtn) toggleBtn.textContent = state.hideoutStationsCollapsed ? '設備一覧を表示' : '折りたたむ';
+      if (state.hideoutStationsCollapsed) return;
+
+      grid.innerHTML = stations.map(st => {
+        const checked = isHideoutStationChecked(st.id);
+        const curLv = Number(state.hideoutLevels[st.id] || 0);
+        const isMax = curLv >= st.maxLevel;
+        const cardStyle = checked
+          ? (isMax ? 'bg-emerald-950/25 border-emerald-600/50' : 'bg-eft-card border-eft-gold/50')
+          : 'bg-eft-panel/60 border-eft-border opacity-60 hover:opacity-90';
+        return `
+          <div class="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg border transition-all ${cardStyle}">
+            <label class="flex items-center gap-1.5 min-w-0 flex-1 cursor-pointer select-none">
+              <input type="checkbox" data-ho-select-station="${escapeHtml(st.id)}" ${checked ? 'checked' : ''} class="accent-[#c8a258] w-3.5 h-3.5 shrink-0" />
+              <div class="min-w-0">
+                <div class="text-[11px] font-semibold truncate ${isMax ? 'text-emerald-300' : (checked ? 'text-gray-100' : 'text-gray-400')}" title="${escapeHtml(st.name)}">${escapeHtml(st.name)}</div>
+                <div class="text-[10px] text-gray-500">MAX Lv.${st.maxLevel}</div>
+              </div>
+            </label>
+            <div class="inline-flex items-center rounded bg-eft-bg border border-eft-border p-0.5 shrink-0">
+              <button type="button" data-ho-level-step="${escapeHtml(st.id)}" data-delta="-1" class="w-5 h-5 rounded hover:bg-eft-hover text-gray-300 hover:text-white flex items-center justify-center" title="レベルを下げる">
+                <i data-lucide="chevron-down" class="w-3 h-3"></i>
+              </button>
+              <span class="w-6 text-center text-[11px] font-bold ${isMax ? 'text-emerald-400' : 'text-eft-gold'}">${curLv}</span>
+              <button type="button" data-ho-level-step="${escapeHtml(st.id)}" data-delta="1" class="w-5 h-5 rounded hover:bg-eft-hover text-gray-300 hover:text-white flex items-center justify-center" title="レベルを上げる">
+                <i data-lucide="chevron-up" class="w-3 h-3"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     function renderItemsView() {
@@ -2257,7 +2507,7 @@
 
       const { items: colItems, isSample: colSample } = getCollectorItems();
       const { items: taskItems, isSample: taskSample } = getTaskRequiredItems();
-      const { items: hideoutItems, isSample: hoSample } = getHideoutItems();
+      const { items: hideoutItems, isSample: hoSample, selectedStationCount: hoSelCount } = getHideoutItems();
 
       // Update sub-tab badge counts
       const colDone = colItems.filter(it => !!state.collectorOwned[it.id]).length;
@@ -2278,8 +2528,11 @@
       const notice = document.getElementById('itemsSubNotice');
       const q = state.itemSearch.trim().toLowerCase();
 
+      const hoMaxWrap = document.getElementById('hideoutMaxLevelWrap');
       firWrap.classList.toggle('hidden', state.itemsSubTab === 'collector');
       stationSelect.classList.toggle('hidden', state.itemsSubTab !== 'hideout');
+      if (hoMaxWrap) hoMaxWrap.classList.toggle('hidden', state.itemsSubTab !== 'hideout');
+      renderHideoutStationsBar();
 
       if (state.itemsSubTab === 'collector') {
         const pct = colItems.length > 0 ? Math.round((colDone / colItems.length) * 100) : 0;
@@ -2387,7 +2640,8 @@
         document.getElementById('itemsProgressLabel').textContent = 'ハイドアウト品 準備進捗';
         document.getElementById('itemsProgressText').textContent = `${doneCount} / ${hideoutItems.length} 種 (${pct}%)`;
         document.getElementById('itemsProgressBar').style.width = `${pct}%`;
-        notice.textContent = '※ レイアウトイメージ（OKであれば json.tarkov.dev の全ハイドアウト設備データと本接続します）';
+        const scopeText = state.hideoutShowToMax ? '最大レベルまでの合計' : '次のレベル（+1）分のみ';
+        notice.textContent = hoSample ? `※ サンプル設備データ（${scopeText}を表示中）` : `選択中設備の${scopeText}を表示中`;
 
         const filtered = hideoutItems.filter(it => {
           const owned = state.hideoutItemOwned[it.id] || 0;
@@ -2399,7 +2653,7 @@
         });
 
         container.innerHTML = filtered.length === 0
-          ? '<div class="py-12 text-center text-sm text-gray-400">一致するハイドアウト品がありません</div>'
+          ? `<div class="py-12 text-center text-sm ${hoSelCount === 0 ? 'text-gray-400' : 'text-emerald-300'}">${hoSelCount === 0 ? '上の設備一覧から上げたい設備にチェックを入れると、必要なアイテムがここに表示されます。' : '選択中の設備で残り必要なアイテムはありません！'}</div>`
           : `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
               ${filtered.map(it => {
                 const owned = state.hideoutItemOwned[it.id] || 0;
@@ -2408,8 +2662,10 @@
                   <div class="p-3.5 rounded-xl border flex items-center gap-3 ${
                     complete ? 'bg-emerald-950/25 border-emerald-600/40' : 'bg-eft-panel border-eft-border'
                   }">
-                    <div class="w-12 h-12 rounded-lg bg-eft-bg border border-eft-border flex items-center justify-center shrink-0">
-                      <i data-lucide="wrench" class="w-5 h-5 text-eft-gold"></i>
+                    <div class="w-12 h-12 rounded-lg bg-eft-bg border border-eft-border flex items-center justify-center overflow-hidden shrink-0">
+                      ${it.iconUrl
+                        ? `<img src="${escapeHtml(it.iconUrl)}" alt="" class="w-11 h-11 object-contain" loading="lazy" />`
+                        : `<i data-lucide="wrench" class="w-5 h-5 text-eft-gold"></i>`}
                     </div>
                     <div class="min-w-0 flex-1">
                       <div class="flex items-center gap-1.5 flex-wrap">
@@ -2447,16 +2703,16 @@
         if (mobileBar) mobileBar.classList.add('hidden');
         itemsWs.classList.remove('hidden');
         itemsWs.classList.add('flex');
-        btnTasks.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold transition-colors text-gray-400 hover:text-gray-200';
-        btnItems.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold transition-colors bg-eft-gold text-gray-950';
+        btnTasks.className = 'inline-flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-bold transition-colors text-gray-300 hover:text-white hover:bg-eft-card';
+        btnItems.className = 'inline-flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-bold transition-colors bg-eft-gold text-gray-950 shadow-sm';
         renderItemsView();
       } else {
         itemsWs.classList.add('hidden');
         itemsWs.classList.remove('flex');
         tasksWs.classList.remove('hidden');
         if (mobileBar) mobileBar.classList.remove('hidden');
-        btnTasks.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold transition-colors bg-eft-gold text-gray-950';
-        btnItems.className = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-md font-semibold transition-colors text-gray-400 hover:text-gray-200';
+        btnTasks.className = 'inline-flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-bold transition-colors bg-eft-gold text-gray-950 shadow-sm';
+        btnItems.className = 'inline-flex items-center gap-2 px-4 py-1.5 rounded-lg text-sm font-bold transition-colors text-gray-300 hover:text-white hover:bg-eft-card';
         setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(false); }, 60);
       }
     }
@@ -2576,12 +2832,12 @@
         }
       });
 
-      document.getElementById('modePvpBtn').addEventListener('click', () => { if (state.gameMode !== 'regular') { state.gameMode = 'regular'; saveState(); syncFilterVisuals(); fetchTasksFromApi(false); } });
-      document.getElementById('modePveBtn').addEventListener('click', () => { if (state.gameMode !== 'pve') { state.gameMode = 'pve'; saveState(); syncFilterVisuals(); fetchTasksFromApi(false); } });
-      document.getElementById('langJaBtn').addEventListener('click', () => { if (state.lang !== 'ja') { state.lang = 'ja'; saveState(); syncFilterVisuals(); fetchTasksFromApi(false); } });
-      document.getElementById('langEnBtn').addEventListener('click', () => { if (state.lang !== 'en') { state.lang = 'en'; saveState(); syncFilterVisuals(); fetchTasksFromApi(false); } });
-      document.getElementById('reloadApiBtn').addEventListener('click', () => fetchTasksFromApi(true));
-      document.getElementById('retryBannerBtn').addEventListener('click', () => fetchTasksFromApi(true));
+      document.getElementById('modePvpBtn').addEventListener('click', () => { if (state.gameMode !== 'regular') { state.gameMode = 'regular'; saveState(); syncFilterVisuals(); fetchTasksFromApi(false); fetchHideoutFromApi(); } });
+      document.getElementById('modePveBtn').addEventListener('click', () => { if (state.gameMode !== 'pve') { state.gameMode = 'pve'; saveState(); syncFilterVisuals(); fetchTasksFromApi(false); fetchHideoutFromApi(); } });
+      document.getElementById('langJaBtn').addEventListener('click', () => { if (state.lang !== 'ja') { state.lang = 'ja'; saveState(); syncFilterVisuals(); fetchTasksFromApi(false); fetchHideoutFromApi(); } });
+      document.getElementById('langEnBtn').addEventListener('click', () => { if (state.lang !== 'en') { state.lang = 'en'; saveState(); syncFilterVisuals(); fetchTasksFromApi(false); fetchHideoutFromApi(); } });
+      document.getElementById('reloadApiBtn').addEventListener('click', () => fetchTasksFromApi(true), fetchHideoutFromApi());
+      document.getElementById('retryBannerBtn').addEventListener('click', () => fetchTasksFromApi(true), fetchHideoutFromApi());
       // Main tab switching (Tasks & Map vs Items Management)
       document.getElementById('mainTabTasksBtn').addEventListener('click', () => setMainTab('tasks'));
       document.getElementById('mainTabItemsBtn').addEventListener('click', () => setMainTab('items'));
@@ -2605,8 +2861,55 @@
         state.itemFirOnly = e.target.checked;
         renderItemsView();
       });
+      document.getElementById('hideoutShowToMaxToggle').addEventListener('change', (e) => {
+        state.hideoutShowToMax = e.target.checked;
+        renderItemsView();
+      });
       document.getElementById('hideoutStationFilter').addEventListener('change', (e) => {
         state.hideoutStationFilter = e.target.value;
+        renderItemsView();
+      });
+
+      // Hideout station level +/- buttons & collapse toggle
+      document.getElementById('toggleHideoutStationsBtn').addEventListener('click', () => {
+        state.hideoutStationsCollapsed = !state.hideoutStationsCollapsed;
+        renderHideoutStationsBar();
+      });
+      document.getElementById('selectAllHideoutBtn').addEventListener('click', () => {
+        state.hideoutSelectionInit = true;
+        for (const st of getActiveHideoutStations()) {
+          state.hideoutSelectedStations[st.id] = true;
+        }
+        saveState();
+        renderItemsView();
+      });
+      document.getElementById('clearAllHideoutBtn').addEventListener('click', () => {
+        state.hideoutSelectionInit = true;
+        state.hideoutSelectedStations = {};
+        saveState();
+        renderItemsView();
+      });
+      document.getElementById('hideoutStationsGrid').addEventListener('change', (e) => {
+        const cb = e.target.closest('[data-ho-select-station]');
+        if (!cb) return;
+        ensureHideoutSelectionSeeded();
+        const stId = cb.getAttribute('data-ho-select-station');
+        state.hideoutSelectedStations[stId] = cb.checked;
+        saveState();
+        renderItemsView();
+      });
+      document.getElementById('hideoutStationsGrid').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-ho-level-step]');
+        if (!btn) return;
+        const stId = btn.getAttribute('data-ho-level-step');
+        const delta = Number(btn.getAttribute('data-delta') || 0);
+        const st = getActiveHideoutStations().find(s => s.id === stId);
+        if (!st) return;
+        const cur = Number(state.hideoutLevels[stId] || 0);
+        const next = Math.max(0, Math.min(st.maxLevel, cur + delta));
+        if (next === cur) return;
+        state.hideoutLevels[stId] = next;
+        saveState();
         renderItemsView();
       });
 
@@ -2643,29 +2946,56 @@
       document.getElementById('closeDataModalBtn').addEventListener('click', closeModal);
       dataModal.addEventListener('click', (e) => { if (e.target === dataModal) closeModal(); });
 
+      const buildExportPayload = () => ({
+        version: '1.0',
+        playerLevel: state.playerLevel,
+        statuses: state.statuses,
+        objectives: state.objectives,
+        collectorOwned: state.collectorOwned,
+        taskItemOwned: state.taskItemOwned,
+        hideoutItemOwned: state.hideoutItemOwned,
+        hideoutLevels: state.hideoutLevels,
+        hideoutSelectedStations: state.hideoutSelectedStations
+      });
       document.getElementById('exportJsonBtn').addEventListener('click', () => {
-        const blob = new Blob([JSON.stringify({ statuses: state.statuses, objectives: state.objectives }, null, 2)], { type: 'application/json' });
+        const blob = new Blob([JSON.stringify(buildExportPayload(), null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
-        const a = document.createElement('a'); a.href = url; a.download = `tarkov-tasks-${state.gameMode}.json`;
+        const a = document.createElement('a'); a.href = url; a.download = `tarkov-tracker-${state.gameMode}.json`;
         document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
         showToast('進捗JSONをダウンロードしました');
       });
       document.getElementById('copyJsonBtn').addEventListener('click', () => {
-        copyTextSafe(JSON.stringify({ statuses: state.statuses, objectives: state.objectives })).then(() => showToast('進捗JSONをコピーしました'));
+        copyTextSafe(JSON.stringify(buildExportPayload())).then(() => showToast('進捗JSONをコピーしました'));
       });
       document.getElementById('importJsonBtn').addEventListener('click', () => {
         const input = document.getElementById('importJsonInput');
         try {
           const parsed = JSON.parse(input.value.trim());
-          if (parsed.statuses) state.statuses = parsed.statuses;
-          if (parsed.objectives) state.objectives = parsed.objectives;
-          saveState(); renderAll(); input.value = ''; closeModal();
+          if (parsed.statuses && typeof parsed.statuses === 'object') state.statuses = parsed.statuses;
+          if (parsed.objectives && typeof parsed.objectives === 'object') state.objectives = parsed.objectives;
+          if (typeof parsed.playerLevel === 'number') state.playerLevel = Math.max(1, Math.min(79, Math.floor(parsed.playerLevel)));
+          if (parsed.collectorOwned && typeof parsed.collectorOwned === 'object') state.collectorOwned = parsed.collectorOwned;
+          if (parsed.taskItemOwned && typeof parsed.taskItemOwned === 'object') state.taskItemOwned = parsed.taskItemOwned;
+          if (parsed.hideoutItemOwned && typeof parsed.hideoutItemOwned === 'object') state.hideoutItemOwned = parsed.hideoutItemOwned;
+          if (parsed.hideoutLevels && typeof parsed.hideoutLevels === 'object') state.hideoutLevels = parsed.hideoutLevels;
+          if (parsed.hideoutSelectedStations && typeof parsed.hideoutSelectedStations === 'object') {
+            state.hideoutSelectedStations = parsed.hideoutSelectedStations;
+            state.hideoutSelectionInit = true;
+          }
+          saveState(); syncFilterVisuals(); renderAll(); input.value = ''; closeModal();
           showToast('進捗データを復元しました');
         } catch { showToast('JSONの形式が正しくありません'); }
       });
       resetBtn.addEventListener('click', () => {
         if (!state.resetArmed) { state.resetArmed = true; resetBtn.textContent = 'もう一度押して確定'; return; }
-        state.statuses = {}; state.objectives = {}; saveState(); renderAll(); closeModal();
+        state.playerLevel = 1;
+        state.statuses = {};
+        state.objectives = {};
+        state.collectorOwned = {};
+        state.taskItemOwned = {};
+        state.hideoutItemOwned = {};
+        state.hideoutLevels = {};
+        saveState(); syncFilterVisuals(); renderAll(); closeModal();
         showToast('すべての進捗をリセットしました');
       });
     }
@@ -2680,9 +3010,10 @@
       renderAll();
       if (window.lucide) lucide.createIcons();
 
-      // Load official map bounds/rotation config first, then tasks
+      // Load official map bounds/rotation config, tasks, and hideout data
       await loadMapsConfig();
       await fetchTasksFromApi(false);
+      fetchHideoutFromApi();
     });
   </script>
 </body>
