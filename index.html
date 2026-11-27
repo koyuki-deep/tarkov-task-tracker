@@ -135,7 +135,18 @@
     </div>
 
     <!-- Header Controls -->
-    <div class="flex items-center gap-1.5 sm:gap-2">
+    <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+      <!-- Player Level Control -->
+      <div class="inline-flex items-center rounded-lg bg-eft-bg border border-eft-gold/40 p-0.5 text-xs" title="現在のPMCレベル（タスクのアンロック判定に使用）">
+        <span class="px-1.5 text-[11px] font-bold text-eft-gold select-none">Lv.</span>
+        <button id="levelDownBtn" type="button" aria-label="レベルを下げる" class="w-6 h-6 rounded hover:bg-eft-hover text-gray-300 hover:text-white flex items-center justify-center transition-colors">
+          <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+        </button>
+        <input id="playerLevelInput" type="number" min="1" max="79" value="1" aria-label="プレイヤーレベル" class="w-9 text-center bg-transparent text-gray-100 font-bold text-xs focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
+        <button id="levelUpBtn" type="button" aria-label="レベルを上げる" class="w-6 h-6 rounded hover:bg-eft-hover text-gray-300 hover:text-white flex items-center justify-center transition-colors">
+          <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+        </button>
+      </div>
       <div class="inline-flex rounded-lg bg-eft-bg border border-eft-border p-0.5 text-xs" role="group" aria-label="ゲームモード">
         <button id="modePvpBtn" type="button" class="px-2.5 py-1 rounded-md font-medium transition-colors bg-eft-gold text-gray-950">PvP</button>
         <button id="modePveBtn" type="button" class="px-2.5 py-1 rounded-md font-medium transition-colors text-gray-400 hover:text-gray-200">PvE</button>
@@ -229,11 +240,12 @@
         </div>
 
         <div class="flex items-center justify-between gap-1.5 flex-wrap">
-          <div class="flex items-center gap-1" id="statusFilterGroup">
-            <button type="button" data-status="all" class="status-pill px-2 py-1 rounded-md text-xs font-medium bg-eft-gold text-gray-950 transition-colors">すべて</button>
-            <button type="button" data-status="todo" class="status-pill px-2 py-1 rounded-md text-xs font-medium bg-eft-card text-gray-400 hover:text-gray-200 transition-colors">未着手</button>
+          <div class="flex items-center gap-1 flex-wrap" id="statusFilterGroup">
+            <button type="button" data-status="unlocked" class="status-pill px-2 py-1 rounded-md text-xs font-medium bg-eft-gold text-gray-950 transition-colors">アンロック</button>
             <button type="button" data-status="active" class="status-pill px-2 py-1 rounded-md text-xs font-medium bg-eft-card text-gray-400 hover:text-gray-200 transition-colors">進行中</button>
+            <button type="button" data-status="locked" class="status-pill px-2 py-1 rounded-md text-xs font-medium bg-eft-card text-gray-400 hover:text-gray-200 transition-colors">ロック中</button>
             <button type="button" data-status="done" class="status-pill px-2 py-1 rounded-md text-xs font-medium bg-eft-card text-gray-400 hover:text-gray-200 transition-colors">完了</button>
+            <button type="button" data-status="all" class="status-pill px-2 py-1 rounded-md text-xs font-medium bg-eft-card text-gray-400 hover:text-gray-200 transition-colors">すべて</button>
           </div>
 
           <div class="flex items-center gap-1.5">
@@ -503,11 +515,11 @@
       search: '',
       traderFilter: 'all',
       mapFilter: 'all',
-      statusFilter: 'all',
+      statusFilter: 'unlocked',
+      playerLevel: 1,
       kappaOnly: false,
       hasCoordsOnly: false,
       showActiveOnMap: true,
-      projMode: '1',
       sortBy: 'level',
       autoOpenWiki: 'off',
       selectedTaskId: null,
@@ -537,6 +549,7 @@
           if (parsed.gameMode === 'regular' || parsed.gameMode === 'pve') state.gameMode = parsed.gameMode;
           if (parsed.lang === 'ja' || parsed.lang === 'en') state.lang = parsed.lang;
           if (parsed.autoOpenWiki === 'en' || parsed.autoOpenWiki === 'jp' || parsed.autoOpenWiki === 'off') state.autoOpenWiki = parsed.autoOpenWiki; else if (parsed.autoOpenWiki === true) state.autoOpenWiki = 'en';
+          if (typeof parsed.playerLevel === 'number' && parsed.playerLevel >= 1 && parsed.playerLevel <= 79) state.playerLevel = Math.floor(parsed.playerLevel);
         }
       } catch (e) {}
     }
@@ -549,6 +562,7 @@
           gameMode: state.gameMode,
           lang: state.lang,
           autoOpenWiki: state.autoOpenWiki,
+          playerLevel: state.playerLevel,
         }));
       } catch (e) {}
     }
@@ -579,6 +593,53 @@
 
     function getTaskStatus(taskId) {
       return state.statuses[taskId] || 'todo';
+    }
+
+    function getTaskLockInfo(task) {
+      if (!task) return { state: 'unlocked', reasons: [] };
+      const st = getTaskStatus(task.id);
+      if (st === 'done') return { state: 'done', reasons: [] };
+
+      const reasons = [];
+      const trReqs = Array.isArray(task.traderLevelReqs) ? task.traderLevelReqs : [];
+      let maxTrLv = 0;
+      for (const tr of trReqs) {
+        const trLv = Number(tr.requiredPlayerLevel || 0);
+        if (trLv > maxTrLv) maxTrLv = trLv;
+        if (trLv > 0 && state.playerLevel < trLv) {
+          reasons.push(`${tr.traderName} LL${tr.level}(Lv.${trLv})`);
+        }
+      }
+      const reqLv = Number(task.minPlayerLevel ?? 1);
+      if (state.playerLevel < reqLv && reqLv > maxTrLv) {
+        reasons.push(`Lv.${reqLv}必要`);
+      }
+      if (task.requiredPrestige) {
+        reasons.push('Prestige条件あり');
+      }
+
+      const taskIdSet = new Set(state.tasks.map(t => t.id));
+      const reqs = Array.isArray(task.taskRequirements) ? task.taskRequirements : [];
+      const unmetReqs = [];
+      for (const req of reqs) {
+        if (!req || !req.task || !req.task.id) continue;
+        // Skip requirements referencing tasks outside the loaded dataset
+        if (!taskIdSet.has(req.task.id)) continue;
+        const statuses = Array.isArray(req.status) ? req.status.map(s => String(s).toLowerCase()) : [];
+        const needsComplete = statuses.length === 0 || statuses.includes('complete');
+        if (needsComplete && getTaskStatus(req.task.id) !== 'done') {
+          unmetReqs.push(req.task.name || req.task.id);
+        }
+      }
+      if (unmetReqs.length > 0) {
+        reasons.push(`前提未完了 (${unmetReqs.length}件)`);
+      }
+
+      return {
+        state: reasons.length > 0 ? 'locked' : 'unlocked',
+        reasons,
+        unmetReqs
+      };
     }
 
     const MAP_KEY_ALIASES = {
@@ -775,10 +836,7 @@
     }
 
     function worldToLatLng(pos, cfg) {
-      const mode = state.projMode;
-      const rot = cfg?.coordinateRotation || 0;
-      if (mode === '3') return [pos.z, pos.x];
-      return applyRotation(pos, rot);
+      return applyRotation(pos, cfg?.coordinateRotation || 0);
     }
 
     function getLeafletBoundsFromConfig(cfg) {
@@ -786,19 +844,9 @@
       if (!Array.isArray(b) || b.length < 2) {
         return [[-500, -500], [500, 500]];
       }
-      const mode = state.projMode;
       const rot = cfg?.coordinateRotation || 0;
-      let p0, p1;
-      if (mode === '2' || mode === '3') {
-        p0 = [b[0][1], b[0][0]];
-        p1 = [b[1][1], b[1][0]];
-      } else if (mode === '5') {
-        p0 = applyRotation({ x: b[0][1], z: b[0][0] }, rot);
-        p1 = applyRotation({ x: b[1][1], z: b[1][0] }, rot);
-      } else {
-        p0 = applyRotation({ x: b[0][0], z: b[0][1] }, rot);
-        p1 = applyRotation({ x: b[1][0], z: b[1][1] }, rot);
-      }
+      const p0 = applyRotation({ x: b[0][0], z: b[0][1] }, rot);
+      const p1 = applyRotation({ x: b[1][0], z: b[1][1] }, rot);
       return [
         [Math.min(p0[0], p1[0]), Math.min(p0[1], p1[1])],
         [Math.max(p0[0], p1[0]), Math.max(p0[1], p1[1])]
@@ -806,12 +854,10 @@
     }
 
     function buildCrsForMap(cfg) {
-      const mode = state.projMode;
       if (cfg && Array.isArray(cfg.transform) && cfg.transform.length === 4) {
         const [a, b, c, d] = cfg.transform;
-        const cy = (mode === '4') ? c : -c;
         return L.Util.extend({}, L.CRS.Simple, {
-          transformation: new L.Transformation(a, b, cy, d)
+          transformation: new L.Transformation(a, b, -c, d)
         });
       }
       return L.CRS.Simple;
@@ -1021,7 +1067,7 @@
 
     // --- Cache & Static JSON API ---
     function getCacheKey(gameMode, lang) {
-      return `tarkov_task_cache_v3_${gameMode}_${lang}`;
+      return `tarkov_task_cache_v7_${gameMode}_${lang}`;
     }
 
     function loadCachedTasks(gameMode, lang) {
@@ -1251,6 +1297,21 @@
         };
       };
 
+      // Build trader LL -> requiredPlayerLevel lookup from traders payload
+      const traderLLPlayerLevel = {};
+      for (const [tid, trObj] of Object.entries(tradersById)) {
+        if (!trObj || !Array.isArray(trObj.levels)) continue;
+        const mapByLL = {};
+        for (const lvObj of trObj.levels) {
+          if (lvObj && typeof lvObj.level === 'number' && typeof lvObj.requiredPlayerLevel === 'number') {
+            mapByLL[lvObj.level] = lvObj.requiredPlayerLevel;
+          }
+        }
+        traderLLPlayerLevel[tid] = mapByLL;
+        if (trObj.id) traderLLPlayerLevel[trObj.id] = mapByLL;
+        if (trObj.normalizedName) traderLLPlayerLevel[trObj.normalizedName] = mapByLL;
+      }
+
       const resolveMap = (mapRef) => {
         if (!mapRef) return null;
         if (typeof mapRef === 'object' && mapRef.name) {
@@ -1319,12 +1380,46 @@
             }).filter(Boolean)
           : [];
 
+        // Parse traderRequirements & traderLevelRequirements (LL -> required PMC level)
+        const rawTraderReqs = [
+          ...(Array.isArray(raw.traderRequirements) ? raw.traderRequirements : []),
+          ...(Array.isArray(raw.traderLevelRequirements) ? raw.traderLevelRequirements : [])
+        ];
+        const traderLevelReqs = [];
+        const seenTrReq = new Set();
+        for (const tr of rawTraderReqs) {
+          if (!tr || typeof tr !== 'object') continue;
+          const reqType = String(tr.requirementType || '').toLowerCase();
+          const llVal = typeof tr.level === 'number'
+            ? tr.level
+            : ((reqType === 'level' || (!reqType && typeof tr.value === 'number' && tr.value >= 1 && tr.value <= 4)) ? tr.value : null);
+          if (!llVal || llVal <= 1) continue;
+          const trResolved = resolveTrader(tr.trader);
+          const key = `${trResolved.id}:${llVal}`;
+          if (seenTrReq.has(key)) continue;
+          seenTrReq.add(key);
+          const llTable = traderLLPlayerLevel[trResolved.id] || traderLLPlayerLevel[trResolved.normalizedName] || {};
+          const reqPlayerLevel = typeof llTable[llVal] === 'number' ? llTable[llVal] : null;
+          traderLevelReqs.push({
+            traderId: trResolved.id,
+            traderName: trResolved.name,
+            level: llVal,
+            requiredPlayerLevel: reqPlayerLevel
+          });
+        }
+
+        const baseMinLv = Number(raw.minPlayerLevel ?? 0) || 1;
+        const maxTraderReqLv = traderLevelReqs.reduce((mx, r) => Math.max(mx, r.requiredPlayerLevel || 0), 0);
+        const effectiveMinLevel = Math.max(baseMinLv, maxTraderReqLv);
+
         return {
           id: raw.id,
           name,
           enName,
           wikiLink,
-          minPlayerLevel: raw.minPlayerLevel ?? 1,
+          minPlayerLevel: effectiveMinLevel,
+          traderLevelReqs,
+          requiredPrestige: raw.requiredPrestige || null,
           experience: raw.experience ?? 0,
           kappaRequired: Boolean(raw.kappaRequired),
           lightkeeperRequired: Boolean(raw.lightkeeperRequired),
@@ -1335,8 +1430,9 @@
         };
       });
 
-      if (normalized.length === 0) throw new Error('タスクデータが空でした');
-      return normalized;
+      const activeTasks = normalized.filter(Boolean);
+      if (activeTasks.length === 0) throw new Error('タスクデータが空でした');
+      return activeTasks;
     }
 
     async function fetchStaticRepoTasks(gameMode, lang) {
@@ -1457,7 +1553,16 @@
       const q = state.search.trim().toLowerCase();
       const filtered = state.tasks.filter(task => {
         const status = getTaskStatus(task.id);
-        if (state.statusFilter !== 'all' && status !== state.statusFilter) return false;
+        const lockInfo = getTaskLockInfo(task);
+        if (state.statusFilter === 'unlocked') {
+          if (lockInfo.state !== 'unlocked') return false;
+        } else if (state.statusFilter === 'locked') {
+          if (lockInfo.state !== 'locked') return false;
+        } else if (state.statusFilter === 'active') {
+          if (status !== 'active') return false;
+        } else if (state.statusFilter === 'done') {
+          if (status !== 'done') return false;
+        }
         if (state.kappaOnly && !task.kappaRequired) return false;
         if (state.hasCoordsOnly && !taskHasCoordinates(task)) return false;
 
@@ -1511,6 +1616,23 @@
       document.getElementById('activeCount').textContent = `${active}`;
       document.getElementById('progressPercent').textContent = `${pct}%`;
       document.getElementById('progressBar').style.width = `${pct}%`;
+      let unlockedCnt = 0, lockedCnt = 0;
+      for (const t of state.tasks) {
+        const li = getTaskLockInfo(t);
+        if (li.state === 'unlocked') unlockedCnt++;
+        else if (li.state === 'locked') lockedCnt++;
+      }
+      const labelMap = {
+        unlocked: `アンロック(${unlockedCnt})`,
+        active: `進行中(${active})`,
+        locked: `ロック中(${lockedCnt})`,
+        done: `完了(${done})`,
+        all: `すべて(${total})`
+      };
+      document.querySelectorAll('#statusFilterGroup .status-pill').forEach(btn => {
+        const k = btn.getAttribute('data-status');
+        if (labelMap[k]) btn.textContent = labelMap[k];
+      });
     }
 
     function renderTaskList() {
@@ -1530,7 +1652,7 @@
           state.search = '';
           state.traderFilter = 'all';
           state.mapFilter = 'all';
-          state.statusFilter = 'all';
+          state.statusFilter = 'unlocked';
           state.kappaOnly = false;
           state.hasCoordsOnly = false;
           document.getElementById('searchInput').value = '';
@@ -1545,6 +1667,8 @@
 
       container.innerHTML = filtered.map(task => {
         const status = getTaskStatus(task.id);
+        const lockInfo = getTaskLockInfo(task);
+        const isLocked = lockInfo.state === 'locked';
         const isSelected = task.id === state.selectedTaskId;
         const maps = getTaskMaps(task);
         const mapLabel = maps.length > 0 ? maps.map(m => m.name).join(', ') : 'Any';
@@ -1568,7 +1692,7 @@
 
         const titleClass = status === 'done'
           ? 'text-gray-500 line-through'
-          : (isSelected ? 'text-eft-gold' : 'text-gray-100');
+          : (isLocked ? 'text-gray-400' : (isSelected ? 'text-eft-gold' : 'text-gray-100'));
 
         return `
           <div data-task-id="${escapeHtml(task.id)}" class="task-row flex items-center gap-2 p-2.5 rounded-lg border cursor-pointer transition-all ${cardBorder}">
@@ -1586,8 +1710,9 @@
                 <span class="text-gray-600">•</span>
                 <span class="truncate max-w-[120px]">${escapeHtml(mapLabel)}</span>
                 <span class="text-gray-600">•</span>
-                <span>Lv.${task.minPlayerLevel ?? 1}</span>
+                <span class="${(task.minPlayerLevel ?? 1) > state.playerLevel ? 'text-red-400 font-semibold' : ''}">Lv.${task.minPlayerLevel ?? 1}</span>
                 ${objs.length > 0 ? `<span class="text-gray-600">•</span><span>${checkedObjs}/${objs.length}</span>` : ''}
+                ${isLocked ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-red-950/60 border border-red-800/40 text-red-300 text-[10px]">🔒 ${escapeHtml(lockInfo.reasons.join(' / '))}</span>` : ''}
               </div>
             </div>
             <div class="flex items-center gap-0.5 shrink-0">
@@ -1611,6 +1736,7 @@
       }
 
       const status = getTaskStatus(task.id);
+      const lockInfo = getTaskLockInfo(task);
       const maps = getTaskMaps(task);
       const objs = Array.isArray(task.objectives) ? task.objectives : [];
       const reqs = Array.isArray(task.taskRequirements) ? task.taskRequirements.filter(r => r?.task) : [];
@@ -1627,10 +1753,12 @@
               <div class="flex items-center gap-1.5 flex-wrap text-[11px]">
                 <span class="px-2 py-0.5 rounded bg-eft-card border border-eft-border text-gray-200 font-semibold">${escapeHtml(task.trader?.name || 'Unknown')}</span>
                 <span class="px-2 py-0.5 rounded bg-eft-bg border border-eft-border text-gray-300">Lv.${task.minPlayerLevel ?? 1}</span>
+                ${Array.isArray(task.traderLevelReqs) ? task.traderLevelReqs.map(tr => `<span class="px-2 py-0.5 rounded bg-eft-bg border border-eft-border text-amber-200">${escapeHtml(tr.traderName)} LL${tr.level}${tr.requiredPlayerLevel ? ` (Lv.${tr.requiredPlayerLevel})` : ''}</span>`).join('') : ''}
                 ${task.experience ? `<span class="px-2 py-0.5 rounded bg-eft-bg border border-eft-border text-emerald-300">+${Number(task.experience).toLocaleString()} EXP</span>` : ''}
                 ${task.kappaRequired ? '<span class="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-300 font-semibold">Kappa</span>' : ''}
               </div>
               <h2 class="text-base sm:text-lg font-bold text-gray-100 leading-snug">${escapeHtml(task.name)}</h2>
+              ${lockInfo.state === 'locked' ? `<div class="text-[11px] text-red-300 bg-red-950/50 border border-red-800/40 rounded px-2 py-0.5 inline-flex items-center gap-1">🔒 ロック中: ${escapeHtml(lockInfo.reasons.join(' ・ '))}</div>` : ''}
             </div>
 
             <div class="flex items-center gap-2 flex-wrap">
@@ -1744,6 +1872,8 @@
       document.getElementById('langJaBtn').className = state.lang === 'ja' ? 'px-2 py-1 rounded-md font-medium bg-eft-card text-gray-100' : 'px-2 py-1 rounded-md font-medium text-gray-400 hover:text-gray-200';
       document.getElementById('langEnBtn').className = state.lang === 'en' ? 'px-2 py-1 rounded-md font-medium bg-eft-card text-gray-100' : 'px-2 py-1 rounded-md font-medium text-gray-400 hover:text-gray-200';
       document.getElementById('autoOpenWikiSelect').value = state.autoOpenWiki;
+      const lvInput = document.getElementById('playerLevelInput');
+      if (lvInput) lvInput.value = String(state.playerLevel);
     }
 
     function setMobileTab(tab) {
@@ -1820,6 +1950,21 @@
         clearSearchBtn.classList.add('hidden');
         renderTaskList();
       });
+
+      const setPlayerLevel = (nextLv) => {
+        const clamped = Math.max(1, Math.min(79, Math.floor(Number(nextLv) || 1)));
+        if (clamped === state.playerLevel) {
+          document.getElementById('playerLevelInput').value = String(clamped);
+          return;
+        }
+        state.playerLevel = clamped;
+        document.getElementById('playerLevelInput').value = String(clamped);
+        saveState();
+        renderAll();
+      };
+      document.getElementById('levelDownBtn').addEventListener('click', () => setPlayerLevel(state.playerLevel - 1));
+      document.getElementById('levelUpBtn').addEventListener('click', () => setPlayerLevel(state.playerLevel + 1));
+      document.getElementById('playerLevelInput').addEventListener('change', (e) => setPlayerLevel(e.target.value));
 
       document.getElementById('traderFilter').addEventListener('change', (e) => { state.traderFilter = e.target.value; renderTaskList(); });
       document.getElementById('mapFilter').addEventListener('change', (e) => { state.mapFilter = e.target.value; renderTaskList(); });
