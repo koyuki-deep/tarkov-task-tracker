@@ -581,21 +581,44 @@
       return state.statuses[taskId] || 'todo';
     }
 
+    const MAP_KEY_ALIASES = {
+      'ground-zero-21': 'ground-zero',
+      'night-factory': 'factory',
+      'labs': 'the-lab'
+    };
+
+    function canonicalizeMapKey(norm, name) {
+      const raw = String(norm || name || '').trim().toLowerCase();
+      if (MAP_KEY_ALIASES[raw]) return MAP_KEY_ALIASES[raw];
+      return raw;
+    }
+
+    function normalizeMapDisplayName(normKey, rawName) {
+      const n = String(rawName || '').trim();
+      if (normKey === 'ground-zero') return n.replace(/\s*21\+$/i, '').trim() || 'Ground Zero';
+      if (normKey === 'factory') return n.replace(/^Night\s+/i, '').trim() || 'Factory';
+      return n;
+    }
+
     function getTaskMaps(task) {
-      const mapSet = new Map();
-      if (task?.map?.name) {
-        mapSet.set(task.map.normalizedName || task.map.name, task.map.name);
-      }
+      const byCanonical = new Map();
+      const addMap = (m) => {
+        if (!m || !m.name) return;
+        const key = canonicalizeMapKey(m.normalizedName, m.name);
+        const label = normalizeMapDisplayName(key, m.name);
+        if (!byCanonical.has(key)) {
+          byCanonical.set(key, { normalizedName: key, name: label });
+        }
+      };
+      if (task?.map) addMap(task.map);
       if (Array.isArray(task?.objectives)) {
         for (const obj of task.objectives) {
           if (Array.isArray(obj.maps)) {
-            for (const m of obj.maps) {
-              if (m?.name) mapSet.set(m.normalizedName || m.name, m.name);
-            }
+            for (const m of obj.maps) addMap(m);
           }
         }
       }
-      return Array.from(mapSet.entries()).map(([normalizedName, name]) => ({ normalizedName, name }));
+      return Array.from(byCanonical.values());
     }
 
     function extractTaskGeometry(task) {
@@ -609,7 +632,7 @@
         if (Array.isArray(obj.zones)) {
           for (const z of obj.zones) {
             if (!z || typeof z !== 'object') continue;
-            const mapKey = z.map?.normalizedName || obj.maps?.[0]?.normalizedName || task.map?.normalizedName || '';
+            const mapKey = canonicalizeMapKey(z.map?.normalizedName || obj.maps?.[0]?.normalizedName || task.map?.normalizedName || '', z.map?.name || obj.maps?.[0]?.name || task.map?.name || '');
             if (Array.isArray(z.outline) && z.outline.length >= 3) {
               const coords = z.outline.filter(p => p && typeof p.x === 'number' && typeof p.z === 'number');
               if (coords.length >= 3) {
@@ -640,7 +663,7 @@
         if (Array.isArray(obj.possibleLocations)) {
           for (const loc of obj.possibleLocations) {
             if (!loc || typeof loc !== 'object') continue;
-            const mapKey = loc.map?.normalizedName || obj.maps?.[0]?.normalizedName || task.map?.normalizedName || '';
+            const mapKey = canonicalizeMapKey(loc.map?.normalizedName || obj.maps?.[0]?.normalizedName || task.map?.normalizedName || '', loc.map?.name || obj.maps?.[0]?.name || task.map?.name || '');
             if (Array.isArray(loc.positions)) {
               for (const p of loc.positions) {
                 if (p && typeof p.x === 'number' && typeof p.z === 'number') {
@@ -1405,10 +1428,15 @@
       const prevMap = state.mapFilter;
 
       const traders = new Map();
-      const maps = new Map();
+      const mapsByLabel = new Map(); // labelLower -> { key, label }
       for (const t of state.tasks) {
         if (t.trader?.name) traders.set(t.trader.normalizedName || t.trader.name, t.trader.name);
-        for (const m of getTaskMaps(t)) maps.set(m.normalizedName || m.name, m.name);
+        for (const m of getTaskMaps(t)) {
+          const labelKey = m.name.trim().toLowerCase();
+          if (!mapsByLabel.has(labelKey)) {
+            mapsByLabel.set(labelKey, { key: m.name.trim(), label: m.name.trim() });
+          }
+        }
       }
 
       traderSelect.innerHTML = '<option value="all">全トレーダー</option>' +
@@ -1417,10 +1445,11 @@
       traderSelect.value = traders.has(prevTrader) ? prevTrader : 'all';
       state.traderFilter = traderSelect.value;
 
+      const uniqueMaps = Array.from(mapsByLabel.values()).sort((a, b) => a.label.localeCompare(b.label, 'ja'));
+      const validMapKeys = new Set(uniqueMaps.map(m => m.key));
       mapSelect.innerHTML = '<option value="all">全マップ</option><option value="__any__">マップ指定なし</option>' +
-        Array.from(maps.entries()).sort((a, b) => a[1].localeCompare(b[1], 'ja'))
-          .map(([k, v]) => `<option value="${escapeHtml(k)}">${escapeHtml(v)}</option>`).join('');
-      mapSelect.value = (prevMap === '__any__' || maps.has(prevMap)) ? prevMap : 'all';
+        uniqueMaps.map(m => `<option value="${escapeHtml(m.key)}">${escapeHtml(m.label)}</option>`).join('');
+      mapSelect.value = (prevMap === '__any__' || validMapKeys.has(prevMap)) ? prevMap : 'all';
       state.mapFilter = mapSelect.value;
     }
 
@@ -1440,7 +1469,7 @@
           const tMaps = getTaskMaps(task);
           if (state.mapFilter === '__any__') {
             if (tMaps.length > 0) return false;
-          } else if (!tMaps.some(m => (m.normalizedName || m.name) === state.mapFilter)) {
+          } else if (!tMaps.some(m => m.name.trim().toLowerCase() === state.mapFilter.trim().toLowerCase() || m.normalizedName === state.mapFilter)) {
             return false;
           }
         }
