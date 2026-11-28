@@ -101,17 +101,32 @@
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
     }
     .eft-pin-active {
-      display: flex;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      width: 18px;
-      height: 18px;
+      min-width: 22px;
+      height: 20px;
+      padding: 0 4px;
       border-radius: 9999px;
-      font-weight: 700;
-      font-size: 10px;
-      color: #dbeafe;
-      background: rgba(59, 130, 246, 0.85);
-      border: 1.5px solid #93c5fd;
+      font-weight: 800;
+      font-size: 9.5px;
+      line-height: 1;
+      letter-spacing: -0.02em;
+      color: #0b0f17;
+      background: var(--pin-color, #38bdf8);
+      border: 1.5px solid rgba(11, 15, 23, 0.92);
+      box-shadow: 0 1px 5px rgba(0, 0, 0, 0.72);
+      transition: transform 0.14s ease, opacity 0.14s ease, box-shadow 0.14s ease;
+    }
+    .eft-pin-active.is-highlighted {
+      transform: scale(1.32);
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 3px 12px rgba(0, 0, 0, 0.9);
+    }
+    .eft-pin-active.is-dimmed,
+    .eft-pin.is-dimmed,
+    .eft-pin-spawn.is-dimmed {
+      opacity: 0.22;
     }
     .eft-extract-label {
       display: inline-flex;
@@ -374,6 +389,9 @@
 
         <!-- Leaflet Map Canvas -->
         <div id="leafletMap" class="flex-1 w-full relative z-0" style="min-height: 300px;"></div>
+
+        <!-- Compact Active Task Color/Code Legend Bar (hover to highlight, click to select) -->
+        <div id="mapActiveLegendBar" class="hidden shrink-0 px-3 py-1.5 bg-eft-panel/95 border-t border-eft-border flex items-center gap-1.5 overflow-x-auto z-10 text-[11px]"></div>
 
         <!-- Overlay message when task has no coordinates -->
         <div id="mapEmptyOverlay" class="hidden pointer-events-none absolute inset-x-0 bottom-3 flex justify-center z-[500] px-4">
@@ -1397,6 +1415,28 @@
       return L.CRS.Simple;
     }
 
+    // Lock minZoom to the exact 100% full-map fit zoom and clamp panning to map bounds
+    function applyMapViewportConstraints(map, container, rawBounds, paddingPx = 20, fitNow = false, animate = false) {
+      if (!map || !container || !rawBounds) return;
+      const rect = container.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      map.invalidateSize(false);
+      const latLngBounds = L.latLngBounds(rawBounds);
+      const clampBounds = latLngBounds.pad(0.05);
+      map.setMinZoom(-5);
+      const rawFitZoom = map.getBoundsZoom(latLngBounds, false, L.point(paddingPx * 2, paddingPx * 2));
+      const minZ = Math.floor(rawFitZoom * 10) / 10;
+      map.setMinZoom(minZ);
+      map.setMaxBounds(clampBounds);
+      const isLoaded = Boolean(map._loaded);
+      if (fitNow || !isLoaded) {
+        map.setView(latLngBounds.getCenter(), minZ, { animate: Boolean(fitNow && animate && isLoaded) });
+      } else {
+        if (map.getZoom() < minZ) map.setZoom(minZ, { animate: false });
+        map.panInsideBounds(clampBounds, { animate: false });
+      }
+    }
+
     function ensureLeafletMap(mapKey, cfg) {
       const container = document.getElementById('leafletMap');
       if (!container || typeof L === 'undefined') return null;
@@ -1415,13 +1455,14 @@
       const crs = buildCrsForMap(cfg);
       const mapBounds = getLeafletBoundsFromConfig(cfg);
 
-      currentMapBounds = mapBounds;
+      currentMapBounds = getFitLeafletBoundsFromConfig(cfg);
       leafletMap = L.map(container, {
         crs,
         minZoom: -5,
         maxZoom: 6,
         zoomSnap: 0.1,
         zoomDelta: 0.5,
+        maxBoundsViscosity: 1.0,
         attributionControl: false
       });
 
@@ -1432,21 +1473,84 @@
       }
 
       overlayLayerGroup = L.layerGroup().addTo(leafletMap);
-      leafletMap.invalidateSize(false);
-      leafletMap.fitBounds(mapBounds, { padding: [12, 12], animate: false });
+      applyMapViewportConstraints(leafletMap, container, currentMapBounds, 14, true, false);
 
       if (typeof ResizeObserver !== 'undefined') {
         if (mapResizeObserver) mapResizeObserver.disconnect();
         mapResizeObserver = new ResizeObserver(() => {
-          if (!leafletMap) return;
-          const rect = container.getBoundingClientRect();
-          if (rect.width > 0 && rect.height > 0) {
-            leafletMap.invalidateSize(false);
-          }
+          if (!leafletMap || !currentMapBounds) return;
+          applyMapViewportConstraints(leafletMap, container, currentMapBounds, 14, false, false);
         });
         mapResizeObserver.observe(container);
       }
       return leafletMap;
+    }
+
+    const ACTIVE_TASK_PALETTE = [
+      '#38bdf8', // sky
+      '#34d399', // emerald
+      '#c084fc', // purple
+      '#f472b6', // pink
+      '#2dd4bf', // teal
+      '#a3e635', // lime
+      '#fb7185', // rose
+      '#818cf8', // indigo
+      '#22d3ee', // cyan
+      '#e879f9', // fuchsia
+      '#4ade80', // green
+      '#60a5fa'  // blue
+    ];
+
+    function getTaskAlphabetCode(index) {
+      let n = index;
+      let code = '';
+      do {
+        code = String.fromCharCode(65 + (n % 26)) + code;
+        n = Math.floor(n / 26) - 1;
+      } while (n >= 0);
+      return code;
+    }
+
+    let taskMapHighlightRegistry = new Map(); // taskId -> { markers: [], polygons: [], isSelected, color, baseStyle }
+    let currentDisplayedMapKey = 'ground-zero';
+
+    function setTaskMapHoverHighlight(targetTaskId) {
+      for (const [tid, entry] of taskMapHighlightRegistry.entries()) {
+        const isTarget = Boolean(targetTaskId) && tid === targetTaskId;
+        const isDim = Boolean(targetTaskId) && tid !== targetTaskId;
+
+        for (const m of entry.markers) {
+          const el = m.getElement();
+          const pin = el ? el.querySelector('.eft-pin-active, .eft-pin, .eft-pin-spawn') : null;
+          if (pin) {
+            pin.classList.toggle('is-highlighted', isTarget);
+            pin.classList.toggle('is-dimmed', isDim);
+          }
+          if (typeof m.setZIndexOffset === 'function') {
+            m.setZIndexOffset(isTarget ? 1000 : (entry.isSelected ? 300 : 0));
+          }
+        }
+        for (const p of entry.polygons) {
+          if (isTarget) {
+            p.setStyle({ weight: 3.5, dashArray: null, fillOpacity: 0.42, opacity: 1 });
+            if (p.bringToFront) p.bringToFront();
+          } else if (isDim) {
+            p.setStyle({ weight: 1, fillOpacity: 0.05, opacity: 0.25 });
+          } else {
+            p.setStyle(entry.baseStyle);
+          }
+        }
+      }
+
+      const legendBar = document.getElementById('mapActiveLegendBar');
+      if (legendBar) {
+        legendBar.querySelectorAll('[data-legend-task-id]').forEach(chip => {
+          const cid = chip.getAttribute('data-legend-task-id');
+          chip.classList.toggle('ring-1', Boolean(targetTaskId) && cid === targetTaskId);
+          chip.classList.toggle('ring-white', Boolean(targetTaskId) && cid === targetTaskId);
+          chip.classList.toggle('opacity-40', Boolean(targetTaskId) && cid !== targetTaskId);
+        });
+      }
     }
 
     function renderInteractiveMap(task) {
@@ -1461,6 +1565,7 @@
       const mapKey = isManualMap
         ? state.manualMapKey
         : (taskMaps[0]?.normalizedName || 'ground-zero');
+      currentDisplayedMapKey = mapKey;
 
       const mapDisplayName =
         (mapSwitcher && Array.from(mapSwitcher.options).find(o => o.value === mapKey)?.textContent) ||
@@ -1485,16 +1590,18 @@
       if (!map || !overlayLayerGroup) return;
 
       overlayLayerGroup.clearLayers();
+      taskMapHighlightRegistry = new Map();
       lastFocusBounds = null;
 
       const selectedBelongsToMap = Boolean(task) && (!isManualMap || taskMaps.some(m => m.normalizedName === mapKey));
       const selectedGeom = selectedBelongsToMap ? extractTaskGeometry(task) : { polygons: [], points: [] };
       const focusPoints = [];
+      const activeLegendEntries = [];
       let activeDrawnTasks = 0;
       let activeDrawnPolys = 0;
       let activeDrawnPoints = 0;
 
-      // 1. Draw active tasks on this map (always shown in manual map mode, or when showActiveOnMap is ON)
+      // 1. Draw active tasks on this map with distinct per-task color, compact A1/B1 codes, & hover highlight
       const shouldDrawActive = isManualMap || state.showActiveOnMap;
       if (shouldDrawActive) {
         const activeOnMap = state.tasks.filter(t => {
@@ -1502,52 +1609,102 @@
           if (getTaskStatus(t.id) !== 'active') return false;
           return getTaskMaps(t).some(m => m.normalizedName === mapKey);
         });
+        let colorIdx = 0;
         for (const ot of activeOnMap) {
           const og = extractTaskGeometry(ot);
-          let hasAnyOnThisMap = false;
-          for (const poly of og.polygons) {
-            if (poly.mapKey && poly.mapKey !== mapKey) continue;
-            hasAnyOnThisMap = true;
+          const mapPolys = og.polygons.filter(p => !p.mapKey || p.mapKey === mapKey);
+          const mapPoints = og.points.filter(p => !p.mapKey || p.mapKey === mapKey);
+          if (mapPolys.length === 0 && mapPoints.length === 0) continue;
+
+          const color = ACTIVE_TASK_PALETTE[colorIdx % ACTIVE_TASK_PALETTE.length];
+          const code = getTaskAlphabetCode(colorIdx);
+          colorIdx++;
+          activeDrawnTasks++;
+          activeLegendEntries.push({ task: ot, color, code });
+
+          const baseStyle = {
+            color,
+            weight: isManualMap ? 2 : 1.5,
+            dashArray: isManualMap ? null : '4 4',
+            fillColor: color,
+            fillOpacity: isManualMap ? 0.24 : 0.14,
+            opacity: 0.9
+          };
+          const reg = { markers: [], polygons: [], isSelected: false, color, baseStyle };
+          taskMapHighlightRegistry.set(ot.id, reg);
+
+          for (const poly of mapPolys) {
             activeDrawnPolys++;
             const latlngs = poly.outline.map(p => worldToLatLng(p, cfg));
             if (isManualMap) latlngs.forEach(ll => focusPoints.push(ll));
-            L.polygon(latlngs, {
-              color: '#3b82f6',
-              weight: isManualMap ? 2 : 1.5,
-              dashArray: isManualMap ? null : '4 4',
-              fillColor: '#3b82f6',
-              fillOpacity: isManualMap ? 0.24 : 0.14
-            }).bindPopup(`
-              <div style="min-width:185px">
-                <div style="color:#60a5fa;font-weight:700;margin-bottom:2px">[進行中] ${escapeHtml(ot.name)}</div>
-                <div>${escapeHtml(poly.description)}</div>
-                <div style="margin-top:6px;display:flex;gap:10px"><a href="${escapeHtml(getWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#f59e0b;text-decoration:underline;font-weight:600">海外Wiki ↗</a><a href="${escapeHtml(getJpWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:underline;font-weight:600">日本Wiki ↗</a></div>
-              </div>
-            `).addTo(overlayLayerGroup);
-          }
-          for (const pt of og.points) {
-            if (pt.mapKey && pt.mapKey !== mapKey) continue;
-            hasAnyOnThisMap = true;
-            activeDrawnPoints++;
-            const ll = worldToLatLng(pt.position, cfg);
-            if (isManualMap) focusPoints.push(ll);
-            const icon = L.divIcon({
-              className: '',
-              html: `<div class="eft-pin-active">${isManualMap ? pt.objNum : '•'}</div>`,
-              iconSize: [20, 20],
-              iconAnchor: [10, 10]
-            });
-            L.marker(ll, { icon })
+            const polyLayer = L.polygon(latlngs, baseStyle)
+              .bindTooltip(`[${code}] ${escapeHtml(ot.name)}`, { direction: 'top', sticky: true })
               .bindPopup(`
-                <div style="min-width:190px">
-                  <div style="color:#60a5fa;font-weight:700;margin-bottom:2px">[進行中] ${escapeHtml(ot.name)}</div>
-                  <div>${escapeHtml(pt.description)}</div>
-                  <div style="margin-top:6px;display:flex;gap:10px"><a href="${escapeHtml(getWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#f59e0b;text-decoration:underline;font-weight:600">海外Wiki ↗</a><a href="${escapeHtml(getJpWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:underline;font-weight:600">日本Wiki ↗</a></div>
+                <div style="min-width:195px">
+                  <div style="color:${color};font-weight:700;margin-bottom:2px">[${code}] ${escapeHtml(ot.name)}</div>
+                  <div>${escapeHtml(poly.description)}</div>
+                  <div style="margin-top:6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                    <button type="button" data-select-map-task="${escapeHtml(ot.id)}" style="background:${color};color:#0b0f17;font-weight:700;padding:2px 8px;border-radius:4px;font-size:11px;cursor:pointer">このタスクを選択</button>
+                    <a href="${escapeHtml(getWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#f59e0b;text-decoration:underline;font-weight:600">海外Wiki ↗</a>
+                    <a href="${escapeHtml(getJpWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:underline;font-weight:600">日本Wiki ↗</a>
+                  </div>
                 </div>
               `)
               .addTo(overlayLayerGroup);
+            polyLayer.on('mouseover', () => setTaskMapHoverHighlight(ot.id));
+            polyLayer.on('mouseout', () => setTaskMapHoverHighlight(null));
+            reg.polygons.push(polyLayer);
           }
-          if (hasAnyOnThisMap) activeDrawnTasks++;
+
+          for (const pt of mapPoints) {
+            activeDrawnPoints++;
+            const ll = worldToLatLng(pt.position, cfg);
+            if (isManualMap) focusPoints.push(ll);
+            const pinLabel = `${code}${pt.objNum}`;
+            const icon = L.divIcon({
+              className: '',
+              html: `<div class="eft-pin-active" style="--pin-color:${color}">${escapeHtml(pinLabel)}</div>`,
+              iconSize: [24, 20],
+              iconAnchor: [12, 10]
+            });
+            const marker = L.marker(ll, { icon })
+              .bindTooltip(`[${code}] ${escapeHtml(ot.name)} (#${pt.objNum})`, { direction: 'top', offset: [0, -10] })
+              .bindPopup(`
+                <div style="min-width:195px">
+                  <div style="color:${color};font-weight:700;margin-bottom:2px">[${code}] ${escapeHtml(ot.name)}</div>
+                  <div>目標 #${pt.objNum}: ${escapeHtml(pt.description)}</div>
+                  <div style="margin-top:6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                    <button type="button" data-select-map-task="${escapeHtml(ot.id)}" style="background:${color};color:#0b0f17;font-weight:700;padding:2px 8px;border-radius:4px;font-size:11px;cursor:pointer">このタスクを選択</button>
+                    <a href="${escapeHtml(getWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#f59e0b;text-decoration:underline;font-weight:600">海外Wiki ↗</a>
+                    <a href="${escapeHtml(getJpWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:underline;font-weight:600">日本Wiki ↗</a>
+                  </div>
+                </div>
+              `)
+              .addTo(overlayLayerGroup);
+            marker.on('mouseover', () => setTaskMapHoverHighlight(ot.id));
+            marker.on('mouseout', () => setTaskMapHoverHighlight(null));
+            reg.markers.push(marker);
+          }
+        }
+      }
+
+      // Render compact active task legend bar under map
+      const legendBar = document.getElementById('mapActiveLegendBar');
+      if (legendBar) {
+        if (activeLegendEntries.length > 0) {
+          legendBar.classList.remove('hidden');
+          legendBar.innerHTML = [
+            `<span class="text-[10px] text-gray-400 shrink-0 mr-0.5">他進行中:</span>`,
+            ...activeLegendEntries.map(({ task: ot, color, code }) => `
+              <button type="button" data-legend-task-id="${escapeHtml(ot.id)}" title="${escapeHtml(ot.name)}（クリックで選択）" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-eft-bg border border-eft-border hover:border-gray-400 text-gray-200 shrink-0 transition-all cursor-pointer">
+                <span class="inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full text-[9.5px] font-extrabold text-gray-950 leading-none" style="background:${color}">${escapeHtml(code)}</span>
+                <span class="max-w-[130px] truncate">${escapeHtml(ot.name)}</span>
+              </button>
+            `)
+          ].join('');
+        } else {
+          legendBar.classList.add('hidden');
+          legendBar.innerHTML = '';
         }
       }
 
@@ -1555,23 +1712,27 @@
       let selPolys = 0;
       let selPoints = 0;
       if (selectedBelongsToMap) {
+        const selBaseStyle = { color: '#f59e0b', weight: 2, dashArray: null, fillColor: '#f59e0b', fillOpacity: 0.28, opacity: 1 };
+        const selReg = { markers: [], polygons: [], isSelected: true, color: '#f59e0b', baseStyle: selBaseStyle };
+        taskMapHighlightRegistry.set(task.id, selReg);
+
         for (const poly of selectedGeom.polygons) {
           if (poly.mapKey && taskMaps.length > 0 && poly.mapKey !== mapKey) continue;
           selPolys++;
           const latlngs = poly.outline.map(p => worldToLatLng(p, cfg));
           latlngs.forEach(ll => focusPoints.push(ll));
-          L.polygon(latlngs, {
-            color: '#f59e0b',
-            weight: 2,
-            fillColor: '#f59e0b',
-            fillOpacity: 0.28
-          }).bindPopup(`
-            <div style="min-width:180px">
-              <div style="color:#c8a258;font-weight:700;margin-bottom:2px">目標 #${poly.objNum} エリア</div>
-              <div>${escapeHtml(poly.description)}</div>
-              ${typeof poly.height === 'number' ? `<div style="color:#9ca3af;margin-top:4px;font-size:11px">高さ (Y): ${poly.height.toFixed(1)}m</div>` : ''}
-            </div>
-          `).addTo(overlayLayerGroup);
+          const selPoly = L.polygon(latlngs, selBaseStyle)
+            .bindTooltip(`[選択中] ${escapeHtml(task.name)}`, { direction: 'top', sticky: true })
+            .bindPopup(`
+              <div style="min-width:180px">
+                <div style="color:#c8a258;font-weight:700;margin-bottom:2px">目標 #${poly.objNum} エリア</div>
+                <div>${escapeHtml(poly.description)}</div>
+                ${typeof poly.height === 'number' ? `<div style="color:#9ca3af;margin-top:4px;font-size:11px">高さ (Y): ${poly.height.toFixed(1)}m</div>` : ''}
+              </div>
+            `).addTo(overlayLayerGroup);
+          selPoly.on('mouseover', () => setTaskMapHoverHighlight(task.id));
+          selPoly.on('mouseout', () => setTaskMapHoverHighlight(null));
+          selReg.polygons.push(selPoly);
         }
 
         // 3. Draw selected task markers (numbered pins & spawn markers)
@@ -1590,7 +1751,8 @@
             iconAnchor: isSpawn ? [10, 10] : [13, 13]
           });
 
-          L.marker(ll, { icon })
+          const selMarker = L.marker(ll, { icon, zIndexOffset: 300 })
+            .bindTooltip(`[選択中] ${escapeHtml(task.name)} (#${pt.objNum})`, { direction: 'top', offset: [0, -12] })
             .bindPopup(`
               <div style="min-width:190px">
                 <div style="color:#c8a258;font-weight:700;margin-bottom:2px">
@@ -1604,6 +1766,9 @@
               </div>
             `)
             .addTo(overlayLayerGroup);
+          selMarker.on('mouseover', () => setTaskMapHoverHighlight(task.id));
+          selMarker.on('mouseout', () => setTaskMapHoverHighlight(null));
+          selReg.markers.push(selMarker);
         }
       }
 
@@ -1611,9 +1776,8 @@
         if (!leafletMap) return;
         const el = document.getElementById('leafletMap');
         if (!el || el.clientWidth === 0 || el.clientHeight === 0) return;
-        leafletMap.invalidateSize(false);
         if (currentMapBounds) {
-          leafletMap.fitBounds(currentMapBounds, { padding: [10, 10], animate: !!animate });
+          applyMapViewportConstraints(leafletMap, el, currentMapBounds, 14, true, !!animate);
         }
       };
 
@@ -1649,18 +1813,46 @@
     }
 
     function focusObjectiveOnMap(task, objId) {
-      if (!leafletMap || !task) return;
+      if (!task) return;
       const maps = getTaskMaps(task);
-      const mapKey = maps[0]?.normalizedName || 'ground-zero';
-      const cfg = state.mapsConfig[mapKey] || null;
       const geom = extractTaskGeometry(task);
-      const pts = [];
-      geom.points.filter(p => p.objId === objId).forEach(p => pts.push(worldToLatLng(p.position, cfg)));
-      geom.polygons.filter(p => p.objId === objId).forEach(poly => poly.outline.forEach(o => pts.push(worldToLatLng(o, cfg))));
-      if (pts.length > 0) {
-        leafletMap.fitBounds(L.latLngBounds(pts).pad(0.45), { maxZoom: 2.5, animate: true });
-      } else {
+      const objPoints = geom.points.filter(p => p.objId === objId);
+      const objPolys = geom.polygons.filter(p => p.objId === objId);
+      if (objPoints.length === 0 && objPolys.length === 0) {
         showToast('この目標には個別の座標がありません');
+        return;
+      }
+
+      // Prefer staying on the currently displayed map if this objective has locations here;
+      // otherwise switch to the objective's map (helpful for multi-map tasks)
+      const hasOnCurrent = objPoints.some(p => !p.mapKey || p.mapKey === currentDisplayedMapKey)
+        || objPolys.some(p => !p.mapKey || p.mapKey === currentDisplayedMapKey);
+      const targetMapKey = hasOnCurrent
+        ? currentDisplayedMapKey
+        : (objPoints.find(p => p.mapKey)?.mapKey || objPolys.find(p => p.mapKey)?.mapKey || maps[0]?.normalizedName || currentDisplayedMapKey);
+
+      const switched = Boolean(targetMapKey && targetMapKey !== currentDisplayedMapKey);
+      if (switched) {
+        state.manualMapKey = targetMapKey;
+        renderInteractiveMap(task);
+      }
+
+      const cfg = state.mapsConfig[targetMapKey] || null;
+      const pts = [];
+      objPoints.filter(p => !p.mapKey || p.mapKey === targetMapKey).forEach(p => pts.push(worldToLatLng(p.position, cfg)));
+      objPolys.filter(p => !p.mapKey || p.mapKey === targetMapKey).forEach(poly => poly.outline.forEach(o => pts.push(worldToLatLng(o, cfg))));
+
+      const zoomToPts = () => {
+        if (!leafletMap || pts.length === 0) return;
+        leafletMap.invalidateSize(false);
+        const fullBounds = currentMapBounds ? L.latLngBounds(currentMapBounds) : L.latLngBounds(pts);
+        const baseZoom = leafletMap.getBoundsZoom(fullBounds, false, L.point(16, 16));
+        leafletMap.fitBounds(L.latLngBounds(pts).pad(0.55), { maxZoom: Math.max(baseZoom + 1.5, 2.5), padding: [24, 24], animate: true });
+      };
+      if (switched) {
+        setTimeout(zoomToPts, 140);
+      } else {
+        zoomToPts();
       }
     }
 
@@ -2451,7 +2643,12 @@
                     <input type="checkbox" data-obj-id="${escapeHtml(o.id)}" ${state.objectives[o.id] ? 'checked' : ''} class="mt-0.5 accent-[#c8a258] w-4 h-4 shrink-0" />
                     <span class="text-xs leading-snug ${state.objectives[o.id] ? 'line-through text-gray-500' : 'text-gray-200'}">${escapeHtml(o.description)}</span>
                   </label>
-                  ${objHasCoord ? `<button type="button" data-focus-obj="${escapeHtml(o.id)}" title="マップ上でこの目標にズーム" class="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-[11px] text-amber-300 font-medium"><i data-lucide="crosshair" class="w-3 h-3"></i>位置</button>` : ''}
+                  ${(() => {
+                    if (!objHasCoord) return '';
+                    const oMap = Array.isArray(o.maps) && o.maps[0] ? o.maps[0] : null;
+                    const oMapLabel = (maps.length > 1 && oMap?.name) ? ` (${oMap.name})` : '';
+                    return `<button type="button" data-focus-obj="${escapeHtml(o.id)}" title="マップ上でこの目標にズーム" class="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-[11px] text-amber-300 font-medium"><i data-lucide="crosshair" class="w-3 h-3"></i>位置${escapeHtml(oMapLabel)}</button>`;
+                  })()}
                 </div>
               `;
             }).join('') || '<p class="text-xs text-gray-500">目標データなし</p>'}
@@ -2500,9 +2697,19 @@
       if (window.lucide) lucide.createIcons();
     }
 
-    function selectTask(taskId, triggerAutoOpen) {
+    function selectTask(taskId, triggerAutoOpen, options = {}) {
       state.selectedTaskId = taskId;
-      state.manualMapKey = null;
+      const nextTask = state.tasks.find(t => t.id === taskId);
+      const nextMaps = nextTask ? getTaskMaps(nextTask) : [];
+      const currentKey = currentDisplayedMapKey || state.manualMapKey;
+      const belongsToCurrent = Boolean(currentKey) && nextMaps.some(m => m.normalizedName === currentKey);
+      if (options.preserveMap || belongsToCurrent) {
+        // Stay on the currently viewed map (don't unexpectedly jump away on multi-map tasks or legend clicks)
+        state.manualMapKey = currentKey || state.manualMapKey;
+      } else {
+        // Switch to the selected task's target map
+        state.manualMapKey = null;
+      }
       renderTaskList();
       renderTaskDetail();
       if (window.innerWidth < 1024) setMobileTab('detail');
@@ -3213,10 +3420,10 @@
 
     function fitExplorerMapToFull(animate = false) {
       if (!explorerLeafletMap || !explorerMapBounds) return;
+      const container = document.getElementById('explorerLeafletMap');
       const doFit = () => {
-        if (!explorerLeafletMap || !explorerMapBounds) return;
-        explorerLeafletMap.invalidateSize(false);
-        explorerLeafletMap.fitBounds(explorerMapBounds, { padding: [24, 24], animate: !!animate });
+        if (!explorerLeafletMap || !explorerMapBounds || !container) return;
+        applyMapViewportConstraints(explorerLeafletMap, container, explorerMapBounds, 20, true, !!animate);
       };
       if (animate) {
         doFit();
@@ -3400,6 +3607,7 @@
         maxZoom: Math.max(variant?.maxZoom ?? 6, 6),
         zoomSnap: 0.1,
         zoomDelta: 0.5,
+        maxBoundsViscosity: 1.0,
         attributionControl: false
       });
 
@@ -3441,9 +3649,8 @@
       if (typeof ResizeObserver !== 'undefined') {
         if (explorerResizeObserver) explorerResizeObserver.disconnect();
         explorerResizeObserver = new ResizeObserver(() => {
-          if (!explorerLeafletMap) return;
-          const rect = container.getBoundingClientRect();
-          if (rect.width > 0 && rect.height > 0) explorerLeafletMap.invalidateSize(false);
+          if (!explorerLeafletMap || !explorerMapBounds) return;
+          applyMapViewportConstraints(explorerLeafletMap, container, explorerMapBounds, 20, false, false);
         });
         explorerResizeObserver.observe(container);
       }
@@ -3836,10 +4043,34 @@
         state.showActiveOnMap = e.target.checked;
         renderTaskDetail();
       });
+      const mapLegendBar = document.getElementById('mapActiveLegendBar');
+      if (mapLegendBar) {
+        mapLegendBar.addEventListener('mouseover', (e) => {
+          const chip = e.target.closest('[data-legend-task-id]');
+          if (chip) setTaskMapHoverHighlight(chip.getAttribute('data-legend-task-id'));
+        });
+        mapLegendBar.addEventListener('mouseout', (e) => {
+          const chip = e.target.closest('[data-legend-task-id]');
+          if (chip && !chip.contains(e.relatedTarget)) setTaskMapHoverHighlight(null);
+        });
+        mapLegendBar.addEventListener('click', (e) => {
+          const chip = e.target.closest('[data-legend-task-id]');
+          if (!chip) return;
+          const tid = chip.getAttribute('data-legend-task-id');
+          if (tid) selectTask(tid, true, { preserveMap: true });
+        });
+      }
+      document.getElementById('leafletMap').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-select-map-task]');
+        if (!btn) return;
+        const tid = btn.getAttribute('data-select-map-task');
+        if (tid) selectTask(tid, true, { preserveMap: true });
+      });
+
       document.getElementById('fitAllMapBtn').addEventListener('click', () => {
-        if (leafletMap && currentMapBounds) {
-          leafletMap.invalidateSize(false);
-          leafletMap.fitBounds(currentMapBounds, { padding: [12, 12], animate: true });
+        const el = document.getElementById('leafletMap');
+        if (leafletMap && currentMapBounds && el) {
+          applyMapViewportConstraints(leafletMap, el, currentMapBounds, 14, true, true);
         }
       });
       document.getElementById('fitMapBtn').addEventListener('click', () => {
@@ -3912,7 +4143,12 @@
       document.getElementById('toggleExplorerSidebarBtn').addEventListener('click', () => {
         state.explorerSidebarOpen = !state.explorerSidebarOpen;
         document.getElementById('mapExplorerSidebar').classList.toggle('hidden', !state.explorerSidebarOpen);
-        setTimeout(() => { if (explorerLeafletMap) explorerLeafletMap.invalidateSize(false); }, 60);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          const el = document.getElementById('explorerLeafletMap');
+          if (explorerLeafletMap && explorerMapBounds && el) {
+            applyMapViewportConstraints(explorerLeafletMap, el, explorerMapBounds, 20, false, false);
+          }
+        }));
       });
       document.getElementById('explorerFitAllBtn').addEventListener('click', () => {
         fitExplorerMapToFull(true);
