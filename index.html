@@ -123,6 +123,21 @@
       border-color: #ffffff;
       box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 3px 12px rgba(0, 0, 0, 0.9);
     }
+    .eft-pin.is-done,
+    .eft-pin-spawn.is-done,
+    .eft-pin-active.is-done {
+      opacity: 0.42;
+      background: #10b981 !important;
+      color: #052e16 !important;
+      border-color: rgba(167, 243, 208, 0.75) !important;
+      box-shadow: none !important;
+      filter: saturate(0.65);
+    }
+    .eft-pin.is-done:hover,
+    .eft-pin-spawn.is-done:hover,
+    .eft-pin-active.is-done:hover {
+      opacity: 0.88;
+    }
     .eft-pin-active.is-dimmed,
     .eft-pin.is-dimmed,
     .eft-pin-spawn.is-dimmed {
@@ -1531,13 +1546,14 @@
           }
         }
         for (const p of entry.polygons) {
+          const pBase = p._eftBaseStyle || entry.baseStyle;
           if (isTarget) {
-            p.setStyle({ weight: 3.5, dashArray: null, fillOpacity: 0.42, opacity: 1 });
+            p.setStyle({ weight: 3.5, dashArray: pBase.isDone ? '4 4' : null, fillOpacity: pBase.isDone ? 0.22 : 0.42, opacity: pBase.isDone ? 0.75 : 1 });
             if (p.bringToFront) p.bringToFront();
           } else if (isDim) {
-            p.setStyle({ weight: 1, fillOpacity: 0.05, opacity: 0.25 });
+            p.setStyle({ weight: 1, fillOpacity: 0.05, opacity: 0.22 });
           } else {
-            p.setStyle(entry.baseStyle);
+            p.setStyle(pBase);
           }
         }
       }
@@ -1551,6 +1567,43 @@
           chip.classList.toggle('opacity-40', Boolean(targetTaskId) && cid !== targetTaskId);
         });
       }
+    }
+
+    function isObjectiveDoneOnMap(taskId, objId) {
+      return Boolean((objId && state.objectives[objId]) || getTaskStatus(taskId) === 'done');
+    }
+
+    function buildMapObjToggleBtnHtml(taskId, objId, isDone) {
+      if (!objId) return '';
+      if (isDone) {
+        return `<button type="button" data-toggle-map-obj="${escapeHtml(objId)}" data-toggle-map-task="${escapeHtml(taskId)}" style="background:rgba(16,185,129,0.22);color:#6ee7b7;border:1px solid rgba(16,185,129,0.55);font-weight:700;padding:3px 8px;border-radius:4px;font-size:11px;cursor:pointer">✓ 完了済み（解除）</button>`;
+      }
+      return `<button type="button" data-toggle-map-obj="${escapeHtml(objId)}" data-toggle-map-task="${escapeHtml(taskId)}" style="background:#10b981;color:#052e16;border:1px solid #34d399;font-weight:700;padding:3px 8px;border-radius:4px;font-size:11px;cursor:pointer">✓ この目標を完了</button>`;
+    }
+
+    function toggleObjectiveFromMap(taskId, objId, mapInstance) {
+      if (!taskId || !objId) return;
+      const nextVal = !state.objectives[objId];
+      state.objectives[objId] = nextVal;
+      if (nextVal && getTaskStatus(taskId) === 'todo') {
+        state.statuses[taskId] = 'active';
+      }
+      saveState();
+
+      // Preserve current zoom & center so checking a pin doesn't jarringly zoom back out
+      const savedCenter = (mapInstance && mapInstance._loaded) ? mapInstance.getCenter() : null;
+      const savedZoom = (mapInstance && mapInstance._loaded) ? mapInstance.getZoom() : null;
+
+      renderAll();
+
+      if (savedCenter && savedZoom !== null && mapInstance && mapInstance._loaded) {
+        setTimeout(() => {
+          if (mapInstance && mapInstance._loaded) {
+            mapInstance.setView(savedCenter, savedZoom, { animate: false });
+          }
+        }, 140);
+      }
+      showToast(nextVal ? '目標を完了にしました' : '目標の完了を解除しました');
     }
 
     function renderInteractiveMap(task) {
@@ -1635,22 +1688,27 @@
 
           for (const poly of mapPolys) {
             activeDrawnPolys++;
+            const isObjDone = isObjectiveDoneOnMap(ot.id, poly.objId);
             const latlngs = poly.outline.map(p => worldToLatLng(p, cfg));
             if (isManualMap) latlngs.forEach(ll => focusPoints.push(ll));
-            const polyLayer = L.polygon(latlngs, baseStyle)
-              .bindTooltip(`[${code}] ${escapeHtml(ot.name)}`, { direction: 'top', sticky: true })
+            const polyStyle = isObjDone
+              ? { color: '#10b981', weight: 1.5, dashArray: '4 4', fillColor: '#10b981', fillOpacity: 0.08, opacity: 0.35, isDone: true }
+              : { ...baseStyle, isDone: false };
+            const polyLayer = L.polygon(latlngs, polyStyle)
+              .bindTooltip(`${isObjDone ? '✓ ' : ''}[${code}] ${escapeHtml(ot.name)}`, { direction: 'top', sticky: true })
               .bindPopup(`
-                <div style="min-width:195px">
-                  <div style="color:${color};font-weight:700;margin-bottom:2px">[${code}] ${escapeHtml(ot.name)}</div>
-                  <div>${escapeHtml(poly.description)}</div>
-                  <div style="margin-top:6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-                    <button type="button" data-select-map-task="${escapeHtml(ot.id)}" style="background:${color};color:#0b0f17;font-weight:700;padding:2px 8px;border-radius:4px;font-size:11px;cursor:pointer">このタスクを選択</button>
-                    <a href="${escapeHtml(getWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#f59e0b;text-decoration:underline;font-weight:600">海外Wiki ↗</a>
-                    <a href="${escapeHtml(getJpWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:underline;font-weight:600">日本Wiki ↗</a>
+                <div style="min-width:205px">
+                  <div style="color:${isObjDone ? '#34d399' : color};font-weight:700;margin-bottom:2px">${isObjDone ? '✓ ' : ''}[${code}] ${escapeHtml(ot.name)}</div>
+                  <div style="${isObjDone ? 'text-decoration:line-through;color:#9ca3af' : ''}">${escapeHtml(poly.description)}</div>
+                  <div style="margin-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                    ${buildMapObjToggleBtnHtml(ot.id, poly.objId, isObjDone)}
+                    <button type="button" data-select-map-task="${escapeHtml(ot.id)}" style="background:${color};color:#0b0f17;font-weight:700;padding:3px 8px;border-radius:4px;font-size:11px;cursor:pointer">このタスクを選択</button>
                   </div>
+                  <div style="margin-top:6px;display:flex;gap:10px"><a href="${escapeHtml(getWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#f59e0b;text-decoration:underline;font-weight:600">海外Wiki ↗</a><a href="${escapeHtml(getJpWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:underline;font-weight:600">日本Wiki ↗</a></div>
                 </div>
               `)
               .addTo(overlayLayerGroup);
+            polyLayer._eftBaseStyle = polyStyle;
             polyLayer.on('mouseover', () => setTaskMapHoverHighlight(ot.id));
             polyLayer.on('mouseout', () => setTaskMapHoverHighlight(null));
             reg.polygons.push(polyLayer);
@@ -1658,26 +1716,27 @@
 
           for (const pt of mapPoints) {
             activeDrawnPoints++;
+            const isObjDone = isObjectiveDoneOnMap(ot.id, pt.objId);
             const ll = worldToLatLng(pt.position, cfg);
             if (isManualMap) focusPoints.push(ll);
-            const pinLabel = `${code}${pt.objNum}`;
+            const pinLabel = isObjDone ? `✓${code}${pt.objNum}` : `${code}${pt.objNum}`;
             const icon = L.divIcon({
               className: '',
-              html: `<div class="eft-pin-active" style="--pin-color:${color}">${escapeHtml(pinLabel)}</div>`,
-              iconSize: [24, 20],
-              iconAnchor: [12, 10]
+              html: `<div class="eft-pin-active ${isObjDone ? 'is-done' : ''}" style="--pin-color:${color}">${escapeHtml(pinLabel)}</div>`,
+              iconSize: [26, 20],
+              iconAnchor: [13, 10]
             });
             const marker = L.marker(ll, { icon })
-              .bindTooltip(`[${code}] ${escapeHtml(ot.name)} (#${pt.objNum})`, { direction: 'top', offset: [0, -10] })
+              .bindTooltip(`${isObjDone ? '✓ ' : ''}[${code}] ${escapeHtml(ot.name)} (#${pt.objNum})`, { direction: 'top', offset: [0, -10] })
               .bindPopup(`
-                <div style="min-width:195px">
-                  <div style="color:${color};font-weight:700;margin-bottom:2px">[${code}] ${escapeHtml(ot.name)}</div>
-                  <div>目標 #${pt.objNum}: ${escapeHtml(pt.description)}</div>
-                  <div style="margin-top:6px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-                    <button type="button" data-select-map-task="${escapeHtml(ot.id)}" style="background:${color};color:#0b0f17;font-weight:700;padding:2px 8px;border-radius:4px;font-size:11px;cursor:pointer">このタスクを選択</button>
-                    <a href="${escapeHtml(getWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#f59e0b;text-decoration:underline;font-weight:600">海外Wiki ↗</a>
-                    <a href="${escapeHtml(getJpWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:underline;font-weight:600">日本Wiki ↗</a>
+                <div style="min-width:205px">
+                  <div style="color:${isObjDone ? '#34d399' : color};font-weight:700;margin-bottom:2px">${isObjDone ? '✓ ' : ''}[${code}] ${escapeHtml(ot.name)}</div>
+                  <div style="${isObjDone ? 'text-decoration:line-through;color:#9ca3af' : ''}">目標 #${pt.objNum}: ${escapeHtml(pt.description)}</div>
+                  <div style="margin-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                    ${buildMapObjToggleBtnHtml(ot.id, pt.objId, isObjDone)}
+                    <button type="button" data-select-map-task="${escapeHtml(ot.id)}" style="background:${color};color:#0b0f17;font-weight:700;padding:3px 8px;border-radius:4px;font-size:11px;cursor:pointer">このタスクを選択</button>
                   </div>
+                  <div style="margin-top:6px;display:flex;gap:10px"><a href="${escapeHtml(getWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#f59e0b;text-decoration:underline;font-weight:600">海外Wiki ↗</a><a href="${escapeHtml(getJpWikiUrl(ot))}" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:underline;font-weight:600">日本Wiki ↗</a></div>
                 </div>
               `)
               .addTo(overlayLayerGroup);
@@ -1719,17 +1778,23 @@
         for (const poly of selectedGeom.polygons) {
           if (poly.mapKey && taskMaps.length > 0 && poly.mapKey !== mapKey) continue;
           selPolys++;
+          const isObjDone = isObjectiveDoneOnMap(task.id, poly.objId);
           const latlngs = poly.outline.map(p => worldToLatLng(p, cfg));
           latlngs.forEach(ll => focusPoints.push(ll));
-          const selPoly = L.polygon(latlngs, selBaseStyle)
-            .bindTooltip(`[選択中] ${escapeHtml(task.name)}`, { direction: 'top', sticky: true })
+          const polyStyle = isObjDone
+            ? { color: '#10b981', weight: 1.5, dashArray: '4 4', fillColor: '#10b981', fillOpacity: 0.08, opacity: 0.38, isDone: true }
+            : { ...selBaseStyle, isDone: false };
+          const selPoly = L.polygon(latlngs, polyStyle)
+            .bindTooltip(`${isObjDone ? '✓ 完了済 ' : ''}[選択中] ${escapeHtml(task.name)}`, { direction: 'top', sticky: true })
             .bindPopup(`
-              <div style="min-width:180px">
-                <div style="color:#c8a258;font-weight:700;margin-bottom:2px">目標 #${poly.objNum} エリア</div>
-                <div>${escapeHtml(poly.description)}</div>
+              <div style="min-width:195px">
+                <div style="color:${isObjDone ? '#34d399' : '#c8a258'};font-weight:700;margin-bottom:2px">${isObjDone ? '✓ ' : ''}目標 #${poly.objNum} エリア</div>
+                <div style="${isObjDone ? 'text-decoration:line-through;color:#9ca3af' : ''}">${escapeHtml(poly.description)}</div>
                 ${typeof poly.height === 'number' ? `<div style="color:#9ca3af;margin-top:4px;font-size:11px">高さ (Y): ${poly.height.toFixed(1)}m</div>` : ''}
+                <div style="margin-top:8px">${buildMapObjToggleBtnHtml(task.id, poly.objId, isObjDone)}</div>
               </div>
             `).addTo(overlayLayerGroup);
+          selPoly._eftBaseStyle = polyStyle;
           selPoly.on('mouseover', () => setTaskMapHoverHighlight(task.id));
           selPoly.on('mouseout', () => setTaskMapHoverHighlight(null));
           selReg.polygons.push(selPoly);
@@ -1739,29 +1804,32 @@
         for (const pt of selectedGeom.points) {
           if (pt.mapKey && taskMaps.length > 0 && pt.mapKey !== mapKey) continue;
           selPoints++;
+          const isObjDone = isObjectiveDoneOnMap(task.id, pt.objId);
           const ll = worldToLatLng(pt.position, cfg);
           focusPoints.push(ll);
           const isSpawn = pt.kind === 'spawn';
+          const pinText = isObjDone ? `✓${pt.objNum}` : `${pt.objNum}`;
           const icon = L.divIcon({
             className: '',
             html: isSpawn
-              ? `<div class="eft-pin-spawn">${pt.objNum}</div>`
-              : `<div class="eft-pin">${pt.objNum}</div>`,
-            iconSize: isSpawn ? [20, 20] : [26, 26],
-            iconAnchor: isSpawn ? [10, 10] : [13, 13]
+              ? `<div class="eft-pin-spawn ${isObjDone ? 'is-done' : ''}">${pinText}</div>`
+              : `<div class="eft-pin ${isObjDone ? 'is-done' : ''}">${pinText}</div>`,
+            iconSize: isSpawn ? [22, 22] : [26, 26],
+            iconAnchor: isSpawn ? [11, 11] : [13, 13]
           });
 
-          const selMarker = L.marker(ll, { icon, zIndexOffset: 300 })
-            .bindTooltip(`[選択中] ${escapeHtml(task.name)} (#${pt.objNum})`, { direction: 'top', offset: [0, -12] })
+          const selMarker = L.marker(ll, { icon, zIndexOffset: isObjDone ? 100 : 300 })
+            .bindTooltip(`${isObjDone ? '✓ 完了済 ' : ''}[選択中] ${escapeHtml(task.name)} (#${pt.objNum})`, { direction: 'top', offset: [0, -12] })
             .bindPopup(`
-              <div style="min-width:190px">
-                <div style="color:#c8a258;font-weight:700;margin-bottom:2px">
-                  目標 #${pt.objNum} ${isSpawn ? '（アイテム湧き候補）' : '（目標地点）'}
+              <div style="min-width:205px">
+                <div style="color:${isObjDone ? '#34d399' : '#c8a258'};font-weight:700;margin-bottom:2px">
+                  ${isObjDone ? '✓ ' : ''}目標 #${pt.objNum} ${isSpawn ? '（アイテム湧き候補）' : '（目標地点）'}
                 </div>
-                <div>${escapeHtml(pt.description)}</div>
+                <div style="${isObjDone ? 'text-decoration:line-through;color:#9ca3af' : ''}">${escapeHtml(pt.description)}</div>
                 <div style="color:#9ca3af;margin-top:4px;font-size:11px">
                   座標: X:${pt.position.x.toFixed(1)}, Y:${(pt.position.y ?? 0).toFixed(1)}, Z:${pt.position.z.toFixed(1)}
                 </div>
+                <div style="margin-top:8px">${buildMapObjToggleBtnHtml(task.id, pt.objId, isObjDone)}</div>
                 <div style="margin-top:6px;display:flex;gap:10px"><a href="${escapeHtml(getWikiUrl(task))}" target="_blank" rel="noopener noreferrer" style="color:#f59e0b;text-decoration:underline;font-weight:600">海外Wiki ↗</a><a href="${escapeHtml(getJpWikiUrl(task))}" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:underline;font-weight:600">日本Wiki ↗</a></div>
               </div>
             `)
@@ -3751,18 +3819,23 @@
           const g = extractTaskGeometry(t);
           for (const poly of g.polygons) {
             if (poly.mapKey && poly.mapKey !== mapKey) continue;
+            const isObjDone = isObjectiveDoneOnMap(t.id, poly.objId);
             const lls = poly.outline.map(p => worldToLatLng(p, cfg));
-            L.polygon(lls, { color: '#3b82f6', weight: 2, fillColor: '#3b82f6', fillOpacity: 0.25 })
-              .bindPopup(`<strong>[進行中タスク] ${escapeHtml(t.name)}</strong><br/>${escapeHtml(poly.description)}`)
+            L.polygon(lls, isObjDone
+              ? { color: '#10b981', weight: 1.5, dashArray: '4 4', fillColor: '#10b981', fillOpacity: 0.08, opacity: 0.35 }
+              : { color: '#3b82f6', weight: 2, fillColor: '#3b82f6', fillOpacity: 0.25 }
+            )
+              .bindPopup(`<strong>${isObjDone ? '✓ ' : ''}[進行中タスク] ${escapeHtml(t.name)}</strong><br/><span style="${isObjDone ? 'text-decoration:line-through;color:#9ca3af' : ''}">${escapeHtml(poly.description)}</span><div style="margin-top:8px">${buildMapObjToggleBtnHtml(t.id, poly.objId, isObjDone)}</div>`)
               .addTo(explorerLayerGroup);
             drawnPins++;
           }
           for (const pt of g.points) {
             if (pt.mapKey && pt.mapKey !== mapKey) continue;
+            const isObjDone = isObjectiveDoneOnMap(t.id, pt.objId);
             const ll = worldToLatLng(pt.position, cfg);
-            const icon = L.divIcon({ className: '', html: `<div class="eft-pin-active">${pt.objNum}</div>`, iconSize: [20, 20], iconAnchor: [10, 10] });
+            const icon = L.divIcon({ className: '', html: `<div class="eft-pin-active ${isObjDone ? 'is-done' : ''}">${isObjDone ? '✓' : ''}${pt.objNum}</div>`, iconSize: [24, 20], iconAnchor: [12, 10] });
             L.marker(ll, { icon })
-              .bindPopup(`<strong>[進行中タスク] ${escapeHtml(t.name)}</strong><br/>${escapeHtml(pt.description)}<div style="margin-top:6px;display:flex;gap:10px"><a href="${escapeHtml(getWikiUrl(t))}" target="_blank" rel="noopener noreferrer" style="color:#f59e0b;text-decoration:underline">海外Wiki ↗</a><a href="${escapeHtml(getJpWikiUrl(t))}" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:underline">日本Wiki ↗</a></div>`)
+              .bindPopup(`<strong>${isObjDone ? '✓ ' : ''}[進行中タスク] ${escapeHtml(t.name)}</strong><br/><span style="${isObjDone ? 'text-decoration:line-through;color:#9ca3af' : ''}">${escapeHtml(pt.description)}</span><div style="margin-top:8px">${buildMapObjToggleBtnHtml(t.id, pt.objId, isObjDone)}</div><div style="margin-top:6px;display:flex;gap:10px"><a href="${escapeHtml(getWikiUrl(t))}" target="_blank" rel="noopener noreferrer" style="color:#f59e0b;text-decoration:underline">海外Wiki ↗</a><a href="${escapeHtml(getJpWikiUrl(t))}" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:underline">日本Wiki ↗</a></div>`)
               .addTo(explorerLayerGroup);
             drawnPins++;
           }
@@ -4061,10 +4134,21 @@
         });
       }
       document.getElementById('leafletMap').addEventListener('click', (e) => {
+        const toggleBtn = e.target.closest('[data-toggle-map-obj]');
+        if (toggleBtn) {
+          toggleObjectiveFromMap(toggleBtn.getAttribute('data-toggle-map-task'), toggleBtn.getAttribute('data-toggle-map-obj'), leafletMap);
+          return;
+        }
         const btn = e.target.closest('[data-select-map-task]');
         if (!btn) return;
         const tid = btn.getAttribute('data-select-map-task');
         if (tid) selectTask(tid, true, { preserveMap: true });
+      });
+      document.getElementById('explorerLeafletMap').addEventListener('click', (e) => {
+        const toggleBtn = e.target.closest('[data-toggle-map-obj]');
+        if (toggleBtn) {
+          toggleObjectiveFromMap(toggleBtn.getAttribute('data-toggle-map-task'), toggleBtn.getAttribute('data-toggle-map-obj'), explorerLeafletMap);
+        }
       });
 
       document.getElementById('fitAllMapBtn').addEventListener('click', () => {
